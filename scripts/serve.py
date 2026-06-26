@@ -30,7 +30,7 @@ import re
 import sys
 
 PORT = 8080
-PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PATHS_DIR = os.path.join(PROJECT_ROOT, 'asset', 'gate-paths')
 MAX_PATH_BODY = 64 * 1024  # 64 KB — tracks are a few hundred bytes each
 SAFE_NAME_RE = re.compile(r'^[A-Za-z0-9._-]{1,200}\.json$')
