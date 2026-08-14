@@ -30,7 +30,7 @@
 
 import { formatError, reportUserError } from './error-report.js';
 import { erpDirectionToComponent, sampleAnchorDirections } from './erp-geometry.js';
-import { demoPerformance } from './demo-performance.js?v=20260814-route-corridor-r15';
+import { demoPerformance } from './demo-performance.js?v=20260814-adaptive-a1';
 
 const DEFAULT_ION_TOKEN = '';
 const DEFAULT_ASSET_ID = 2275207;
