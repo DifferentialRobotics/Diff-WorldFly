@@ -1,6 +1,6 @@
-# FASTLab World Fly 系统架构
+# Diff-WorldFly 系统架构
 
-![FASTLab World Fly 闭环仿真架构](assets/architecture/fastlab-world-fly-closed-loop-architecture-20260818.jpg)
+![Diff-WorldFly 闭环仿真架构](assets/architecture/fastlab-world-fly-closed-loop-architecture-20260818.jpg)
 
 [JPG 原图](assets/architecture/fastlab-world-fly-closed-loop-architecture-20260818.jpg) · [技术细节 SVG](assets/architecture/fastlab-world-fly-system-architecture.svg) · [PDF](assets/architecture/fastlab-world-fly-system-architecture.pdf) · [HTML 预览](assets/architecture/fastlab-world-fly-system-architecture.html)
 

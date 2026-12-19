@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# FASTLab World Fly — stop only processes owned by this project
+# Diff-WorldFly — stop only processes owned by this project
 set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

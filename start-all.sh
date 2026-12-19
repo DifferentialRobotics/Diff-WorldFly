@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# FASTLab World Fly — local-only service launcher
+# Diff-WorldFly — local-only service launcher
 set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -25,6 +25,9 @@ YOPO_BASE_CONFIG_PATH="$SCRIPT_DIR/third_party/YOPO/config/traj_opt.yaml"
 DEPENDENCY_MANIFEST="$SCRIPT_DIR/dependencies.versions.json"
 STARTUP_TIMEOUT="${MINDCLOUD_STARTUP_TIMEOUT:-180}"
 DEFAULT_CALIBRATION_FILE="$SCRIPT_DIR/../experiment_data/depth_calibration.json"
+if [[ ! -s "$DEFAULT_CALIBRATION_FILE" ]]; then
+    DEFAULT_CALIBRATION_FILE="$SCRIPT_DIR/config/calibration/da360-v1/depth_calibration.json"
+fi
 DEPTH_MODE="${DA360_DEPTH_MODE:-da360-metric}"
 RESAMPLE="${DA360_RESAMPLE:-bicubic}"
 INPUT_SCALE="${DA360_INPUT_SCALE:-0.46}"
@@ -212,7 +215,7 @@ cleanup_failed_start() {
 trap cleanup_failed_start EXIT
 
 echo "========================================="
-echo " FASTLab World Fly — 安全启动"
+echo " Diff-WorldFly — 安全启动"
 echo "========================================="
 
 echo ""

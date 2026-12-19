@@ -1,4 +1,4 @@
-# FASTLab World Fly 六节点架构图：准确性与发布 QA
+# Diff-WorldFly 六节点架构图：准确性与发布 QA
 
 ## 1. 适用范围
 
@@ -423,7 +423,7 @@
     )
 
     required = [
-        "FASTLab World Fly 自主导航闭环仿真架构",
+        "Diff-WorldFly 自主导航闭环仿真架构",
         "图示范围 · SO3 模式下的活动导航任务",
         "目标与会话标识（在请求组装阶段合入）",
         "终端状态 + 轨迹时域 T",

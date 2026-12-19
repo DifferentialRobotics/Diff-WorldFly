@@ -11,7 +11,7 @@ third_party/DA360/
 .chrome-mindcloud-flight/
 .chrome-mindcloud-profile/
 
-# Reproducible third-party web builds are fetched from versions.lock.json.
+# Downloaded web dependencies.
 third_party/Cesium/
 asset/vendor/playcanvas.min.js
 

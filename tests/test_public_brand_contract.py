@@ -1,4 +1,4 @@
-"""Public FASTLab branding and legacy runtime compatibility contract."""
+"""Public Diff-WorldFly branding and legacy runtime compatibility contract."""
 
 from pathlib import Path
 
@@ -10,27 +10,27 @@ def read(relative: str) -> str:
     return (ROOT / relative).read_text(encoding="utf-8")
 
 
-def test_public_surfaces_use_fastlab_world_fly_brand():
+def test_public_surfaces_use_diff_worldfly_brand():
     expected = {
-        "README.md": "# FASTLab World Fly",
-        "docs/USER_GUIDE.zh-CN.md": "# FASTLab World Fly 中文使用指南",
-        "docs/ARCHITECTURE.zh-CN.md": "# FASTLab World Fly 系统架构",
-        "CONTRIBUTING.md": "感谢参与 FASTLab World Fly",
-        "NOTICE": "FASTLab World Fly\n",
-        "index.html": "<title>FASTLab World Fly</title>",
+        "README.md": "# Diff-WorldFly",
+        "docs/USER_GUIDE.zh-CN.md": "# Diff-WorldFly 中文使用指南",
+        "docs/ARCHITECTURE.zh-CN.md": "# Diff-WorldFly 系统架构",
+        "CONTRIBUTING.md": "感谢参与 Diff-WorldFly",
+        "NOTICE": "Diff-WorldFly\n",
+        "index.html": "<title>Diff-WorldFly</title>",
     }
     for relative, marker in expected.items():
-        assert marker in read(relative), f"{relative} is missing the public FASTLab brand"
+        assert marker in read(relative), f"{relative} is missing the public Diff-WorldFly brand"
 
     html = read("index.html")
     main = read("src/main.js")
-    assert "Start FASTLab World Fly" in html
-    assert "Start FASTLab World Fly" in main
+    assert "Start Simulation" in html
+    assert "diff-white.png" in html and "diff-color.png" in read("README.md")
     assert "Google 3D Tiles Flight</title>" not in html
     assert "Start Google 3D Tiles Flight" not in html
     assert "Start Google 3D Tiles Flight" not in main
-    assert "FASTLab World Fly running at" in read("scripts/serve.py")
-    assert "FASTLab World Fly container server listening" in read("scripts/server.js")
+    assert "Diff-WorldFly running at" in read("scripts/serve.py")
+    assert "Diff-WorldFly container server listening" in read("scripts/server.js")
 
 
 def test_public_assets_and_repository_links_use_new_slug():
@@ -56,12 +56,9 @@ def test_public_assets_and_repository_links_use_new_slug():
 
     readme = read("README.md")
     assert "github.com/cn-ryw/Fastlab_world_fly" in readme
-    assert "docs/assets/demo/fastlab-world-fly-demo-overview.gif" in readme
-    assert (
-        "docs/assets/architecture/fastlab-world-fly-closed-loop-architecture-20260818.jpg"
-        in readme
-    )
-    assert "fastlab-world-fly-system-architecture" in readme
+    assert "docs/ARCHITECTURE.zh-CN.md" in readme
+    assert "docs/SETUP.zh-CN.md" in readme
+    assert "fastlab-world-fly-" not in readme
     assert "github.com/superboySB/MindCloud_World_Fly" in readme
 
     issue_config = read(".github/ISSUE_TEMPLATE/config.yml")

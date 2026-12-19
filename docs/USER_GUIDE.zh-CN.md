@@ -1,8 +1,10 @@
-# FASTLab World Fly 中文使用指南
+# Diff-WorldFly 中文使用指南
 
 本指南面向第一次运行项目、使用 RadioMaster T8L 或测试 YOPO/SO3 闭环的用户。项目仅用于仿真研究与演示。
 
 ## 1. 运行前准备
+
+本机部署请参阅[部署指南](SETUP.zh-CN.md)。以下环境要求和启动步骤适用于 Docker。
 
 ### 硬件与软件
 
@@ -25,15 +27,14 @@ Google 3D Tiles 在部分网络环境下可能连接缓慢或失败。若必须�
 
 ### Cesium Ion token
 
-仓库不包含 Cesium Ion token。首次开始飞行时，页面会显示密码样式的 token 配置框；输入一个限制到本机来源的有效 token 后，页面会将它保存在当前浏览器配置中并直接继续。项目 Firefox 启动器使用独立、持久、非隐私的配置目录，正常关闭和再次启动后无需重复设置。
-
-Firefox 和 Chrome 的 <code>localStorage</code> 相互独立，因此需要分别设置。该配置流程不会把 token 写入应用页面 URL、浏览器启动命令或应用主动日志。不要把真实 token 写进 README、启动脚本、URL 截图或飞行日志；旧版本中曾经公开的 token 必须在 Cesium Ion 后台撤销并重新创建受限 token。
+请按[地图配置](SETUP.zh-CN.md#地图配置)在启动页填写令牌。
 
 ## 2. 模型与策略
 
 模型不随仓库分发。推荐显式设置宿主机路径：
 
 ~~~bash
+DA360_DEPTH_CALIB_PATH_HOST="$PWD/config/calibration/da360-v1/depth_calibration.json" \
 DA360_MODEL_PATH_HOST=/path/to/DA360_large.pth \
 YOPO_MODEL_PATH_HOST=/path/to/epoch30.pth \
 ./start-all.sh
