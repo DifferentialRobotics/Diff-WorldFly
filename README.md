@@ -6,6 +6,11 @@
 
 **Diff-WorldFly** 是微分智飞（Differential Robotics）开发的无人机视觉导航与飞行仿真平台。平台通过 CesiumJS 加载 Google Photorealistic 3D Tiles，在真实城市的三维模型中模拟无人机飞行。用户可以手动操控无人机，也可以指定目标航点，观察无人机如何利用全景视觉规划并跟踪局部轨迹。
 
+<p align="center">
+  <a href="https://github.com/cn-ryw/Fastlab_world_fly/releases/download/v0.1.1-demo.20260818/landmark-new-york-wtc-g-waypoint-01-20260818.mp4"><img src="docs/assets/demo/poster-landmark-new-york-wtc-g-waypoint-01-20260818.jpg" width="49%" alt="纽约地标导航演示"></a>
+  <a href="https://github.com/cn-ryw/Fastlab_world_fly/releases/download/v0.1.1-demo.20260818/landmark-paris-eiffel-tower-g-waypoint-01-20260818.mp4"><img src="docs/assets/demo/poster-landmark-paris-eiffel-tower-g-waypoint-01-20260818.jpg" width="49%" alt="巴黎地标导航演示"></a>
+</p>
+
 ## 功能特点
 
 - **城市飞行**　搜索城市，在地面或建筑表面设置起飞位置，自由切换第一人称与第三人称视角。

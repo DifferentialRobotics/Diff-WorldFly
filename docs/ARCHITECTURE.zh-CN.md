@@ -1,12 +1,8 @@
 # Diff-WorldFly 系统架构
 
-![Diff-WorldFly 闭环仿真架构](assets/architecture/fastlab-world-fly-closed-loop-architecture-20260818.jpg)
+浏览器负责更新飞行状态、渲染城市和采集全景图像。本机推理服务从图像估计深度，根据当前状态和航点规划轨迹。下图实线表示控制主链，虚线表示诊断或离线处理。有效规划频率仅统计实际应用的轨迹。
 
-[JPG 原图](assets/architecture/fastlab-world-fly-closed-loop-architecture-20260818.jpg) · [技术细节 SVG](assets/architecture/fastlab-world-fly-system-architecture.svg) · [PDF](assets/architecture/fastlab-world-fly-system-architecture.pdf) · [HTML 预览](assets/architecture/fastlab-world-fly-system-architecture.html)
-
-页首主图以四个阶段概览仿真世界与任务输入、360° 视觉感知、局部轨迹规划及飞行控制与反馈，并突出浏览器到 API/GPU 推理服务的边界。保留的技术细节 SVG 和下方 Mermaid 继续展开任务身份、手动模式、预览、标定、日志和失败关闭路径：实线表示控制主链，虚线表示诊断或离线研究。诊断画面和被阻止、过期、拒绝的规划响应都不计入有效规划频率。
-
-## 可检索架构图
+## 闭环数据流
 
 ~~~mermaid
 flowchart LR
@@ -228,3 +224,8 @@ $$
 ## 未接入当前实线闭环的工具
 
 仓库仍保留 Gate/race HUD、路径编辑与 `path-store` 等可选或迁移期代码，但当前 `main.js` 没有构造 GateCourse，也没有把这些工具接入 Navigation Session、`PerceptionFrame` 或 `/yopo/plan_full`。它们不属于图中的控制关键路径，不能据此推断当前自主闭环会沿预编辑路径或按赛门序列规划。
+
+
+## 历史版本架构图
+
+[JPG 原图](assets/architecture/fastlab-world-fly-closed-loop-architecture-20260818.jpg) · [技术细节 SVG](assets/architecture/fastlab-world-fly-system-architecture.svg) · [PDF](assets/architecture/fastlab-world-fly-system-architecture.pdf) · [HTML 预览](assets/architecture/fastlab-world-fly-system-architecture.html)

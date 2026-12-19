@@ -2,6 +2,8 @@
 
 ## 地图配置
 
+![Diff-WorldFly 启动界面](assets/start-screen.png)
+
 1. 登录 [Cesium ion](https://ion.cesium.com/)，在 Asset Depot 中确认已添加 Google Photorealistic 3D Tiles（资产 2275207）。
 2. 在 [Access Tokens](https://ion.cesium.com/tokens) 创建项目专用令牌。选择 `assets:read` 和城市搜索所需的 `geocode`，将资产授权限制为上述地图。
 3. 在 Allowed URLs 中填写实际访问地址，例如 `http://127.0.0.1:8080/`。使用 localhost 时也加入 `http://localhost:8080/`。保留浏览器的来源信息。
