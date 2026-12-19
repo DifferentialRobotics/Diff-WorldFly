@@ -1,0 +1,10 @@
+numpy<2
+scipy
+flask
+flask-cors
+ruamel.yaml
+pyyaml
+timm==1.0.28
+opencv-python<4.12
+pillow
+einops

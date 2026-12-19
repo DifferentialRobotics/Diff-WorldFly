@@ -21,3 +21,4 @@ models/
 experiment_data/raw/
 experiment_data/**/*.npz
 experiment_data/**/*.npy
+/.venv

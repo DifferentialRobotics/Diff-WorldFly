@@ -12,3 +12,9 @@ third_party/DA360/checkpoints/
 third_party/DA360/data/
 third_party/DA360/datasets/
 # Keep third_party/DA360/networks/ and scripts inside for GPU image builds
+
+.venv
+models/
+.chrome-mindcloud-flight/
+.chrome-mindcloud-profile/
+*.pth

@@ -3,7 +3,7 @@
 # 仅在规则错误时才修改并重启
 set -euo pipefail
 
-PROFILE_DIR="/home/ykx/.local/share/io.github.clash-verge-rev.clash-verge-rev/profiles"
+PROFILE_DIR="${HOME}/.local/share/io.github.clash-verge-rev.clash-verge-rev/profiles"
 
 FOUND_BAD=0
 for f in "$PROFILE_DIR"/*.yaml; do

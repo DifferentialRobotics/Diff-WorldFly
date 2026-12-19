@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Native CUDA inference and loopback web server. Ctrl+C stops both.
+set -euo pipefail
+cd "$(dirname "$0")"
+root="$PWD"
+python_bin="${WORLDFLY_PYTHON:-$root/.venv/bin/python}"
+[[ -x "$python_bin" ]] || { echo 'Set up .venv first or set WORLDFLY_PYTHON.' >&2; exit 1; }
+export DA360_ROOT="$root/third_party/DA360" YOPO_ROOT="$root/third_party"
+export DA360_MODEL_PATH="${DA360_MODEL_PATH_HOST:-$root/models/da360/DA360_large.pth}"
+export YOPO_MODEL_PATH="${YOPO_MODEL_PATH_HOST:-$root/models/yopo/d70_h30_epoch30/epoch30.pth}"
+export DA360_DEPTH_CALIB_PATH="${DA360_DEPTH_CALIB_PATH_HOST:-$root/config/calibration/da360-v1/depth_calibration.json}"
+export DA360_DEPTH_MODE=da360-metric DA360_INPUT_SCALE=0.46 DA360_RESAMPLE=bicubic
+export MINDCLOUD_YOPO_STRATEGY=d70_h30_epoch30 YOPO_CONFIG=d70_h30_cruise15_recovery.yaml
+export DA360_ALLOWED_ORIGINS=http://127.0.0.1:8080,http://localhost:8080
+[[ -s "$DA360_DEPTH_CALIB_PATH" ]] || { echo 'Missing depth calibration' >&2; exit 1; }
+"$python_bin" scripts/verify_dependencies.py --da360-model "$DA360_MODEL_PATH" --yopo-model "$YOPO_MODEL_PATH"
+"$python_bin" -u scripts/combined_server.py --host 127.0.0.1 --port 5688 &
+api=$!
+web=''
+cleanup() {
+    kill "$api" ${web:+"$web"} 2>/dev/null || true
+    wait || true
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+for ((i=0;i<180;i++)); do
+    kill -0 "$api" || exit 1
+    if curl -fs --max-time 2 http://127.0.0.1:5688/health >/dev/null &&
+       curl -fs --max-time 2 http://127.0.0.1:5688/yopo/health >/dev/null; then
+        "$python_bin" -u scripts/serve.py 8080 &
+        web=$!
+        wait -n "$web" "$api"
+        exit $?
+    fi
+    sleep 1
+done
+echo "Inference startup timed out" >&2
+exit 1
