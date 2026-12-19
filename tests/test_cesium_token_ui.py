@@ -11,10 +11,9 @@ TOKEN_MODULE = (ROOT / "src" / "cesium-token.js").read_text(encoding="utf-8")
 
 def test_missing_token_has_an_in_app_password_form():
     for element_id in (
-        "cesium-token-overlay",
         "cesium-token-form",
         "cesium-token-input",
-        "cesium-token-cancel",
+        "cesium-token-clear",
         "cesium-token-error",
         "cesium-token-change",
     ):
@@ -24,8 +23,6 @@ def test_missing_token_has_an_in_app_password_form():
     assert "await requestCesiumIonToken()" in MAIN
     assert "persistAfterValidation" in MAIN
     assert "storeCesiumIonToken(tokenSetup.token)" in MAIN
-    assert "requestCesiumIonToken(true)" in MAIN
-    assert "startTilesMode(tokenSetup)" in MAIN
     assert "tokenSetupOverride || await requestCesiumIonToken()" in MAIN
 
 

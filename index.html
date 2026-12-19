@@ -22,7 +22,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
-	    <title>FASTLab World Fly</title>
+	    <title>Diff-WorldFly</title>
 	    <link id="cesium-widgets-css" href="/ThirdParty/Cesium/Widgets/widgets.css" rel="stylesheet"
 	          onerror="this.onerror=null;this.href='https://cesium.com/downloads/cesiumjs/releases/1.117/Build/Cesium/Widgets/widgets.css';">
 	    <script>
@@ -124,10 +124,10 @@
 	        }
 	        #app-canvas { width: 100%; height: 100%; display: none; }
 
-        /* Lab logo (flight mode — above the bottom-edge Cesium/Google credits) */
+        /* Company logo (flight mode — above the bottom-edge Cesium/Google credits) */
         #game-logo {
             position: absolute; bottom: 48px; left: 50%; transform: translateX(-50%);
-            height: 5vh; z-index: 200; pointer-events: none;
+            width: clamp(108px, 12vw, 180px); height: auto; filter: drop-shadow(0 1px 4px #000); z-index: 200; pointer-events: none;
             opacity: 0.9; border: none; border-radius: 4px; padding: 0;
             background: transparent;
             display: none;
@@ -136,20 +136,28 @@
 
         /* Drop zone overlay */
         #drop-zone {
-            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-            display: flex; flex-direction: column; align-items: center; justify-content: center;
-            background: rgba(0,0,0,0.85); color: #fff; z-index: 100;
-            transition: opacity 0.3s;
+            position: absolute; inset: 0; overflow: auto; display: flex; padding: 32px 20px;
+            background: radial-gradient(ellipse at 50% -15%, #193968, transparent 68%), #080e19;
+            color: white; z-index: 100; font: 15px/1.5 Arial, sans-serif;
         }
         #drop-zone.hidden { display: none; }
-        #drop-zone h1 { font-size: 2em; margin-bottom: 0.5em; }
-        #drop-zone p { font-size: 1.1em; color: #aaa; margin-bottom: 1.5em; }
-        #drop-zone.dragover { background: rgba(30,120,255,0.3); }
-        #file-picker-btn {
-            padding: 12px 32px; font-size: 1.1em; border: 2px solid #4272F5; background: transparent;
-            color: #4272F5; border-radius: 8px; cursor: pointer; transition: all 0.2s;
+        #cesium-token-form { margin: auto; width: min(430px, 100%); }
+        .brand { width: min(206px, 65%); display: block; margin: 0 auto 38px; }
+        #drop-zone h1 { text-align: center; font: bold 42px/1.1 'Chakra Petch', Arial, sans-serif; }
+        #drop-zone p { text-align: center; margin: 10px 0 36px; color: #b5c6dc; }
+        #drop-zone a, #cesium-token-clear { color: #8cbaff; font-size: 14px; }
+        #cesium-token-clear { background: none; border: none; cursor: pointer; text-decoration: underline; }
+        #cesium-token-input {
+            box-sizing: border-box; margin: 9px 0 14px; width: 100%; padding: 13px; border-radius: 7px;
+            border: 1px solid #516888; background: #070d19; color: #fff; font-size: 16px;
         }
-        #file-picker-btn:hover { background: #4272F5; color: #000; }
+        .token-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+        #cesium-token-error { min-height: 26px; margin: 8px 0; color: #ffadad; }
+        #file-picker-btn {
+            width: 100%; padding: 14px; font-weight: bold; font-size: 16px; border: 0;
+            background: #0062ff; color: white; border-radius: 7px; cursor: pointer;
+        }
+        #file-picker-btn:hover { background: #1355ca; }
         .primary-action {
             padding: 12px 24px; font-size: 1em; border: 2px solid #4272F5; background: transparent;
             color: #4272F5; border-radius: 8px; cursor: pointer; transition: all 0.2s;
@@ -379,11 +387,11 @@
         }
         .hrp-logo {
             display: block;
-            width: 34px; height: 34px;
+            width: 98px; height: 26px;
             flex-shrink: 0;
-            background-image: url('asset/display/zju-fast-lab-logo.jpg');
+            background-image: url('asset/display/diff-white.png');
             background-repeat: no-repeat;
-            background-size: cover;
+            background-size: contain;
             background-position: center;
             border-radius: 3px;
             filter: drop-shadow(0 0 4px rgba(66, 114, 245, 0.55));
@@ -574,34 +582,6 @@
         }
         #loading-overlay.visible { display: flex; }
 
-        #cesium-token-overlay {
-            position: fixed; inset: 0; z-index: 220; display: none;
-            align-items: center; justify-content: center;
-            background: rgba(0,0,0,0.82); padding: 24px;
-        }
-        #cesium-token-overlay.visible { display: flex; }
-        #cesium-token-form { width: min(540px, 100%); }
-        #cesium-token-dialog {
-            width: 100%; padding: 24px; border-radius: 10px;
-            border: 1px solid rgba(66,114,245,0.75); background: #101522;
-            color: #e5e7eb; box-shadow: 0 18px 50px rgba(0,0,0,0.55);
-        }
-        #cesium-token-dialog h2 { margin-bottom: 10px; color: #fff; font-size: 1.25rem; }
-        #cesium-token-dialog p { margin-bottom: 14px; color: #b8c0d4; line-height: 1.5; }
-        #cesium-token-input {
-            width: 100%; padding: 10px 12px; border-radius: 6px;
-            border: 1px solid #52617f; background: #070b13; color: #fff;
-            font: 13px/1.4 'Courier New', monospace;
-        }
-        #cesium-token-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
-        #cesium-token-actions button {
-            padding: 9px 16px; border-radius: 6px; cursor: pointer;
-            border: 1px solid #667085; background: transparent; color: #d0d5dd;
-        }
-        #cesium-token-actions button[type="submit"] {
-            border-color: #4272F5; background: #4272F5; color: #fff;
-        }
-        #cesium-token-error { min-height: 1.4em; margin-top: 8px; color: #f87171; font-size: 12px; }
         #cesium-token-change {
             display: none; margin-top: 14px; padding: 9px 16px; border-radius: 6px;
             border: 1px solid #4272F5; background: transparent; color: #8fb0ff; cursor: pointer;
@@ -699,45 +679,38 @@
 	    <div id="cesium-container"></div>
 	    <canvas id="app-canvas"></canvas>
 
-    <!-- Lab logo -->
-    <img id="game-logo" src="asset/display/zju-fast-lab-logo.jpg" alt="ZJU FAST Lab">
+    <!-- Company logo -->
+    <img id="game-logo" src="asset/display/diff-white.png" alt="Differential Robotics">
 
 	    <!-- Start overlay -->
 	    <div id="drop-zone">
-	        <img src="asset/display/zju-fast-lab-logo.jpg" alt="ZJU FAST Lab" style="height:15vh;margin-bottom:16px;background:transparent;">
-	        <p>FASTLab World Fly · browser-based urban high-speed UAV simulation</p>
-	        <button id="file-picker-btn">Start FASTLab World Fly</button>
-	        <p style="margin-top: 2em; font-size: 0.85em; color: #666;">
-	            Placement: search a city, hold I and click a 2D location, set altitude, press O. Flight: keyboard, gamepad, or RC transmitter.
-	        </p>
-	    </div>
+        <form id="cesium-token-form" autocomplete="off" method="post">
+            <img class="brand" src="asset/display/diff-white.png" alt="Differential Robotics">
+            <h1>Diff-WorldFly</h1>
+            <p>Visual Navigation &amp; Flight Simulation</p>
+            <div class="token-row">
+                <label for="cesium-token-input">Cesium ion Access Token</label>
+                <button id="cesium-token-clear" type="button" hidden>Clear saved token</button>
+            </div>
+            <input id="cesium-token-input" type="password" spellcheck="false" autocomplete="off" required>
+            <div class="token-row">
+                <label><input id="remember-token" type="checkbox" checked> Remember on this device</label>
+                <a href="https://ion.cesium.com/tokens" target="_blank" rel="noopener noreferrer">Get an access token ↗</a>
+            </div>
+            <div id="cesium-token-error" role="alert"></div>
+            <button id="file-picker-btn" type="submit">Start Simulation</button>
+        </form>
+    </div>
 
     <!-- Loading overlay -->
     <div id="loading-overlay">
         <div style="display:flex;flex-direction:column;align-items:center;">
-	            <img src="asset/display/zju-fast-lab-logo.jpg" alt="ZJU FAST Lab" style="height:15vh;margin-bottom:20px;background:transparent;">
+	            <img src="asset/display/diff-white.png" alt="Differential Robotics" style="width:min(300px,70vw);margin-bottom:20px;background:transparent;">
 	            <div style="text-align:center; margin-bottom: 12px;">Loading Google 3D Tiles world...</div>
 	            <div id="loading-progress" style="color: #4272F5;"></div>
 	            <button id="cesium-token-change" type="button">Change Cesium token</button>
 	        </div>
 	    </div>
-
-    <div id="cesium-token-overlay" role="dialog" aria-modal="true"
-         aria-labelledby="cesium-token-title" aria-hidden="true">
-        <form id="cesium-token-form" autocomplete="off">
-            <div id="cesium-token-dialog">
-                <h2 id="cesium-token-title">Configure Cesium Ion</h2>
-                <p>Enter a valid, origin-restricted Cesium Ion token. This setup flow stores it only in this browser profile and does not add it to the FASTLab World Fly page URL, launcher command, or application-authored logs.</p>
-                <input id="cesium-token-input" name="cesium-ion-token" type="password"
-                       required spellcheck="false" autocomplete="off" aria-label="Cesium Ion token">
-                <div id="cesium-token-error" role="alert"></div>
-                <div id="cesium-token-actions">
-                    <button id="cesium-token-cancel" type="button">Cancel</button>
-                    <button type="submit">Save and continue</button>
-                </div>
-            </div>
-        </form>
-    </div>
 
     <!-- Key guide overlay -->
     <div id="key-guide"></div>

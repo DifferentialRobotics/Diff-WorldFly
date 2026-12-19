@@ -16,7 +16,7 @@
  */
 
 /**
- * Main entry point for FASTLab World Fly.
+ * Main entry point for Diff-WorldFly.
  *
  * Rendering is Cesium + Google Photorealistic 3D Tiles. Flight dynamics,
  * controller mapping, T8L Web Serial/WebHID/Gamepad support, HUD and OSD are retained
@@ -25,6 +25,7 @@
 
 import { CesiumWorld } from './cesium-world.js?v=20260817-final-goal-clearance-a1';
 import {
+    clearCesiumIonToken,
     resolveCesiumIonToken,
     storeCesiumIonToken,
 } from './cesium-token.js?v=20260817-persistent-profile-a1';
@@ -70,7 +71,7 @@ let screenHandler = null;
 let flightGoalHandler = null;
 let spawnConfirmInProgress = false;
 let startTilesModeInProgress = false;
-let cesiumTokenSetupPromise = null;
+
 let panoramaWarmupPromise = null;
 let thirdPersonPointer = {
     active: false,
@@ -316,53 +317,32 @@ function showError(error) {
     document.getElementById('cesium-token-change')?.classList.add('visible');
 }
 
-function requestCesiumIonToken(forcePrompt = false) {
-    const configured = resolveCesiumIonToken();
-    if (!forcePrompt && configured) {
-        return Promise.resolve({ token: configured, persistAfterValidation: false });
-    }
-    if (cesiumTokenSetupPromise) return cesiumTokenSetupPromise;
-
-    const overlay = document.getElementById('cesium-token-overlay');
-    const form = document.getElementById('cesium-token-form');
+function requestCesiumIonToken() {
     const input = document.getElementById('cesium-token-input');
-    const cancel = document.getElementById('cesium-token-cancel');
-    const error = document.getElementById('cesium-token-error');
-    if (!overlay || !form || !input || !cancel || !error) {
-        return Promise.reject(new Error('Cesium Ion token setup UI is unavailable.'));
+    const typed = input.value.trim();
+    const token = typed || resolveCesiumIonToken();
+    if (!token) {
+        document.getElementById('cesium-token-error').textContent = 'Enter a Cesium ion access token.';
+        input.focus();
     }
+    return { token, persistAfterValidation: document.getElementById('remember-token').checked };
+}
 
-    overlay.classList.add('visible');
-    overlay.setAttribute('aria-hidden', 'false');
-    input.value = '';
-    error.textContent = '';
-    window.setTimeout(() => input.focus(), 0);
+function refreshTokenForm() {
+    const saved = !!resolveCesiumIonToken();
+    const input = document.getElementById('cesium-token-input');
+    input.required = !saved;
+    input.placeholder = saved ? 'Saved token · enter a replacement to change' : 'Paste your token here';
+    document.getElementById('cesium-token-clear').hidden = !saved;
+}
 
-    cesiumTokenSetupPromise = new Promise((resolve) => {
-        const finish = (result) => {
-            form.removeEventListener('submit', submit);
-            cancel.removeEventListener('click', dismiss);
-            overlay.classList.remove('visible');
-            overlay.setAttribute('aria-hidden', 'true');
-            input.value = '';
-            cesiumTokenSetupPromise = null;
-            resolve(result);
-        };
-        const submit = (event) => {
-            event.preventDefault();
-            const token = input.value.trim();
-            if (!token) {
-                error.textContent = 'Enter a non-empty Cesium Ion token.';
-                input.focus();
-                return;
-            }
-            finish({ token, persistAfterValidation: true });
-        };
-        const dismiss = () => finish({ token: '', persistAfterValidation: false });
-        form.addEventListener('submit', submit);
-        cancel.addEventListener('click', dismiss);
-    });
-    return cesiumTokenSetupPromise;
+function startupHint(error) {
+    const status = error?.statusCode ?? error?.response?.status;
+    if (status === 401) return 'Token rejected. Check your Cesium ion token.';
+    if (status === 403) return 'Access denied. Check allowed URLs and Google 3D Tiles access.';
+    if (status === 429) return 'Request limit reached. Check your ion quota or try later.';
+    if (/webgl|graphics context/i.test(error?.message)) return 'WebGL initialization failed. Check GPU acceleration.';
+    return 'Unable to load the scene. Check network access, Cesium ion and browser support.';
 }
 
 function withTimeout(promise, timeoutMs, label) {
@@ -436,6 +416,7 @@ export async function startTilesMode(tokenSetupOverride = null) {
     try {
         const tokenSetup = tokenSetupOverride || await requestCesiumIonToken();
         if (!tokenSetup.token) return;
+        document.getElementById('cesium-token-input').value = '';
         resetFlightControlClock();
         initSubsystems();
         document.getElementById('drop-zone')?.classList.add('hidden');
@@ -455,6 +436,9 @@ export async function startTilesMode(tokenSetupOverride = null) {
         panoramaWarmupPromise = null;
         world = new CesiumWorld('cesium-container', { token: tokenSetup.token });
         await world.init(setProgress);
+        if (!tokenSetup.persistAfterValidation && resolveCesiumIonToken()) {
+            clearCesiumIonToken();
+        }
         if (tokenSetup.persistAfterValidation) {
             try {
                 storeCesiumIonToken(tokenSetup.token);
@@ -481,7 +465,7 @@ export async function startTilesMode(tokenSetupOverride = null) {
             requestAnimationFrame(gameLoop);
         }
     } catch (e) {
-        showError(e);
+        showError(new Error(startupHint(e)));
     } finally {
         startTilesModeInProgress = false;
     }
@@ -1866,34 +1850,27 @@ function setupKeyboard() {
 }
 
 function setupStartUI() {
-    const startBtn = document.getElementById('file-picker-btn');
-    const dropZone = document.getElementById('drop-zone');
-    const changeTokenBtn = document.getElementById('cesium-token-change');
-    if (startBtn && !startBtn._flightStartBound) {
-        startBtn._flightStartBound = true;
-        startBtn.textContent = 'Start FASTLab World Fly';
-        startBtn.addEventListener('click', () => startTilesMode());
-    }
-    if (dropZone) {
-        dropZone.addEventListener('dragover', (e) => {
-            e.preventDefault();
-            dropZone.classList.add('dragover');
-        });
-        dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
-        dropZone.addEventListener('drop', (e) => {
-            e.preventDefault();
-            dropZone.classList.remove('dragover');
-            startTilesMode();
-        });
-    }
-    if (changeTokenBtn && !changeTokenBtn._cesiumTokenChangeBound) {
-        changeTokenBtn._cesiumTokenChangeBound = true;
-        changeTokenBtn.addEventListener('click', async () => {
-            const tokenSetup = await requestCesiumIonToken(true);
-            if (!tokenSetup.token) return;
-            startTilesMode(tokenSetup);
-        });
-    }
+    const form = document.getElementById('cesium-token-form');
+    refreshTokenForm();
+    form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        document.getElementById('cesium-token-error').textContent = '';
+        startTilesMode();
+    });
+    document.getElementById('cesium-token-clear').addEventListener('click', () => {
+        try {
+            clearCesiumIonToken();
+            refreshTokenForm();
+        } catch {
+            document.getElementById('cesium-token-error').textContent = 'Browser storage is unavailable.';
+        }
+    });
+    document.getElementById('cesium-token-change').addEventListener('click', () => {
+        document.getElementById('loading-overlay').classList.remove('visible');
+        document.getElementById('drop-zone').classList.remove('hidden');
+        refreshTokenForm();
+        document.getElementById('cesium-token-input').focus();
+    });
 
     for (const btn of document.querySelectorAll('[data-view-choice]')) {
         if (btn._flightViewChoiceBound) continue;

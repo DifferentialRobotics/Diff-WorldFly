@@ -5,6 +5,7 @@ const {
     CESIUM_ION_TOKEN_STORAGE_KEY,
     resolveCesiumIonToken,
     storeCesiumIonToken,
+    clearCesiumIonToken,
     storedCesiumIonToken,
 } = await import('../src/cesium-token.js?contract-test');
 
@@ -32,8 +33,8 @@ const defaultStorage = {
     setItem(key, value) { defaultValues.set(key, value); },
 };
 const bundledDefault = resolveCesiumIonToken({ storage: defaultStorage });
-assert.ok(bundledDefault.length > 80);
-assert.equal(defaultValues.get(CESIUM_ION_TOKEN_STORAGE_KEY), bundledDefault);
+assert.equal(bundledDefault, '');
+assert.equal(defaultValues.size, 0);
 assert.equal(resolveCesiumIonToken({ storage: emptyStorage }), bundledDefault);
 assert.equal(storedCesiumIonToken({ getItem() { throw new Error('blocked'); } }), '');
 assert.throws(() => storeCesiumIonToken('   ', storage), /non-empty/);
@@ -48,7 +49,8 @@ globalThis.localStorage = storage;
 const { CesiumWorld } = await import('../src/cesium-world.js?token-contract-test');
 assert.equal(new CesiumWorld('cesium-container').token, 'test-token');
 
-values.clear();
+clearCesiumIonToken({ removeItem: key => values.delete(key) });
+assert.equal(storedCesiumIonToken(storage), "");
 const missingTokenWorld = new CesiumWorld('cesium-container');
 assert.equal(missingTokenWorld.token, bundledDefault);
 

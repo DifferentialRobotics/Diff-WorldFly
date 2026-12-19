@@ -16,10 +16,6 @@
  */
 
 export const CESIUM_ION_TOKEN_STORAGE_KEY = 'mindcloud_cesium_ion_token';
-// Browser-visible Cesium client credential. Keep server-side credentials out
-// of this module; this default has only the client scopes needed by the demo.
-const DEFAULT_CESIUM_ION_TOKEN = '';
-
 function normalizedToken(value) {
     return typeof value === 'string' ? value.trim() : '';
 }
@@ -36,16 +32,11 @@ export function storedCesiumIonToken(storage = undefined) {
 export function resolveCesiumIonToken(options = {}) {
     const explicit = normalizedToken(options.explicitToken);
     const stored = storedCesiumIonToken(options.storage);
-    const resolved = explicit || stored || DEFAULT_CESIUM_ION_TOKEN;
-    if (!explicit && !stored && resolved) {
-        try {
-            storeCesiumIonToken(resolved, options.storage);
-        } catch (_) {
-            // The bundled browser default still works for this session when
-            // persistence is unavailable; the launcher normally provides it.
-        }
-    }
-    return resolved;
+    return explicit || stored;
+}
+
+export function clearCesiumIonToken(storage = globalThis.localStorage) {
+    storage.removeItem(CESIUM_ION_TOKEN_STORAGE_KEY);
 }
 
 export function storeCesiumIonToken(value, storage = undefined) {
