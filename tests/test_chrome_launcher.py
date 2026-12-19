@@ -63,3 +63,10 @@ def test_chrome_launcher_detects_known_gpu_failures_before_fallback():
         assert marker in SOURCE
     assert "stop_profile_processes" in SOURCE
     assert "CHROME_PROFILE_DIR" in SOURCE
+
+
+def test_xwayland_allows_verified_glx_offload_without_provider():
+    assert 'glxinfo -B' in SOURCE
+    assert 'OpenGL renderer string: NVIDIA' in SOURCE
+    assert 'unset __NV_PRIME_RENDER_OFFLOAD_PROVIDER' in SOURCE
+    assert 'nvidia_provider=GLX-auto' in SOURCE

@@ -186,7 +186,11 @@ detect_nvidia_provider() {
 configure_nvidia_gpu() {
     local provider="$1"
     export __NV_PRIME_RENDER_OFFLOAD=1
-    export __NV_PRIME_RENDER_OFFLOAD_PROVIDER="${provider}"
+    if [[ "$provider" == "GLX-auto" ]]; then
+        unset __NV_PRIME_RENDER_OFFLOAD_PROVIDER
+    else
+        export __NV_PRIME_RENDER_OFFLOAD_PROVIDER="${provider}"
+    fi
     export __GLX_VENDOR_LIBRARY_NAME=nvidia
     unset __VK_LAYER_NV_optimus DRI_PRIME LIBGL_ALWAYS_SOFTWARE
 }
@@ -293,6 +297,11 @@ probe_nvidia_launch() {
 nvidia_provider=''
 if [[ "${GPU_MODE}" != 'desktop' ]]; then
     nvidia_provider="$(detect_nvidia_provider || true)"
+    # XWayland may expose no RandR providers even when PRIME offload works.
+    if [[ -z "$nvidia_provider" ]] && command -v glxinfo >/dev/null &&
+       (configure_nvidia_gpu GLX-auto && glxinfo -B 2>/dev/null | grep 'OpenGL renderer string: NVIDIA' >/dev/null); then
+        nvidia_provider=GLX-auto
+    fi
 fi
 
 final_gpu_mode=''
