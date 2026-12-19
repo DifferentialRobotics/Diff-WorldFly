@@ -200,7 +200,7 @@ configure_desktop_gpu() {
 
 if command -v curl >/dev/null 2>&1 \
     && ! curl --noproxy '*' --fail --silent --max-time 2 "${TARGET_URL}" >/dev/null 2>&1; then
-    warn 'local web server is not responding yet; run ./start-all.sh first'
+    warn 'local web server is not responding yet; run ./start-local.sh or ./start-all.sh first'
 fi
 
 mkdir -p -- "${PROFILE_DIR}" "$(dirname -- "${LOG_FILE}")"
