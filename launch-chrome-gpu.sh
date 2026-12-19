@@ -3,7 +3,8 @@
 # Prefer verified NVIDIA PRIME rendering and fall back to the desktop GPU.
 set -Eeuo pipefail
 
-readonly SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+readonly SCRIPT_DIR
 readonly DEFAULT_URL='http://127.0.0.1:8080/?panoProfile=flight&perfProfile=demo30&tileRequestsPerServer=12&panoramaTileSse=256&panoPreloadRequired=0&flightPreloadRadius=400&flightPreloadViewTimeoutMs=60000&flightPreloadViewAttempts=3'
 readonly DEFAULT_LOG_FILE="${SCRIPT_DIR}/.dev-chrome.log"
 
@@ -11,9 +12,15 @@ info() { printf '[chrome-gpu] %s\n' "$*"; }
 warn() { printf '[chrome-gpu] WARNING: %s\n' "$*" >&2; }
 die()  { printf '[chrome-gpu] ERROR: %s\n' "$*" >&2; exit 1; }
 
+verbose=false
+if [[ "${1:-}" == '--verbose' ]]; then
+    verbose=true
+    shift
+fi
+
 if [[ "${1:-}" == '-h' || "${1:-}" == '--help' ]]; then
     cat <<EOF
-Usage: ./launch-chrome-gpu.sh [URL]
+Usage: ./launch-chrome-gpu.sh [--verbose] [URL]
 
 Environment:
   CHROME_BIN          Chrome executable override
@@ -210,8 +217,10 @@ fi
 mkdir -p -- "${PROFILE_DIR}" "$(dirname -- "${LOG_FILE}")"
 chrome_version="$("${chrome_executable}" --version 2>/dev/null || true)"
 info "Chrome: ${chrome_version:-unknown}"
-info "Profile: ${PROFILE_DIR} (persistent, non-incognito)"
-info "Log: ${LOG_FILE}"
+if "$verbose"; then
+    info "Profile: ${PROFILE_DIR} (persistent, non-incognito)"
+    info "Log: ${LOG_FILE}"
+fi
 
 COMMON_CHROME_ARGS=(
     "--user-data-dir=${PROFILE_DIR}"
@@ -306,7 +315,7 @@ fi
 
 final_gpu_mode=''
 if [[ "${GPU_MODE}" == 'desktop' ]]; then
-    info 'GPU request: desktop (explicit)'
+    "$verbose" && info 'GPU request: desktop (explicit)'
     launch_chrome desktop
     wait_for_profile_process || die 'Chrome exited during desktop-GPU startup'
     final_gpu_mode='desktop'
@@ -319,11 +328,11 @@ elif [[ -z "${nvidia_provider}" ]]; then
     wait_for_profile_process || die 'Chrome exited during desktop-GPU startup'
     final_gpu_mode='desktop fallback'
 else
-    info "GPU request: NVIDIA PRIME (${nvidia_provider}, ANGLE OpenGL)"
+    "$verbose" && info "GPU request: NVIDIA PRIME (${nvidia_provider}, ANGLE OpenGL)"
     launch_chrome nvidia "${nvidia_provider}"
     nvidia_log_start="${LAST_LOG_SCAN_START}"
     if probe_nvidia_launch "${nvidia_log_start}"; then
-        final_gpu_mode="NVIDIA PRIME (${nvidia_provider})"
+        final_gpu_mode="NVIDIA PRIME (${nvidia_provider}, Chrome process verified by nvidia-smi)"
     else
         stop_profile_processes || die 'could not stop the failed NVIDIA Chrome profile'
         if [[ "${GPU_MODE}" == 'nvidia' ]]; then
@@ -342,5 +351,5 @@ else
     fi
 fi
 
-info "Final GPU mode: ${final_gpu_mode}."
-info "Chrome started in the background (launcher PID ${LAST_CHROME_PID})."
+info "Chrome running in background · GPU: ${final_gpu_mode}"
+if "$verbose"; then info "Launcher PID: ${LAST_CHROME_PID}"; fi

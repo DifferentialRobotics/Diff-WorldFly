@@ -1,4 +1,5 @@
 import math
+import os
 import torch
 import numpy as np
 from scipy.spatial.transform import Rotation as R
@@ -21,12 +22,9 @@ class LatticeParam:
         self.vertical_anchor_fov = cfg["vertical_anchor_fov"]
         self.radio_range = cfg["radio_range"]
 
-        print("---------- Param --------")
-        print(f"| {'max speed':<12} = {round(self.vel_max, 1):>6} |")
-        print(f"| {'max accel':<12} = {round(self.acc_max, 1):>6} |")
-        print(f"| {'traj time':<12} = {round(self.segment_time, 1):>6} |")
-        print(f"| {'max radio':<12} = {round(2 * self.radio_range, 1):>6} |")
-        print("-------------------------")
+        if os.environ.get("WORLDFLY_LOG_MODE") != "compact":
+            print(f"[YOPO] Max speed {self.vel_max:.1f} m/s · max acceleration {self.acc_max:.1f} m/s² · "
+                  f"trajectory {self.segment_time:.1f} s · goal length {2 * self.radio_range:.1f} m")
 
 
 def _wrap(a):

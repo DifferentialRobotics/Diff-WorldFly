@@ -1,6 +1,14 @@
 #!/usr/bin/env bash
 # Native CUDA inference and loopback web server. Ctrl+C stops both.
 set -euo pipefail
+usage() { echo 'Usage: ./start-local.sh [--verbose]'; }
+if (( $# > 1 )); then usage >&2; exit 2; fi
+case "${1:-}" in
+    '') export WORLDFLY_LOG_MODE=compact ;;
+    --verbose) export WORLDFLY_LOG_MODE=verbose ;;
+    -h|--help) usage; exit 0 ;;
+    *) usage >&2; exit 2 ;;
+esac
 cd "$(dirname "$0")"
 root="$PWD"
 python_bin="${WORLDFLY_PYTHON:-$root/.venv/bin/python}"

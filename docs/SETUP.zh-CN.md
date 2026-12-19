@@ -48,6 +48,10 @@ curl -fL https://cdn.jsdelivr.net/npm/playcanvas@2.17.2/build/playcanvas.min.js 
 
 服务就绪后访问 http://127.0.0.1:8080/ 。可通过推理服务的 [/health](http://127.0.0.1:5688/health) 和 [/yopo/health](http://127.0.0.1:5688/yopo/health) 查看模型状态。在启动终端按 Ctrl+C 关闭两个服务。
 
+在另一个终端运行 `./launch-chrome-gpu.sh` 可使用专用 Chrome 配置启动仿真。默认输出显示 CUDA 设备、权重文件、参数覆盖率、服务地址和异常。Chrome 启动器会报告 GPU 选择结果。NVIDIA 验证依据是 `nvidia-smi` 检测到专用 Chrome 进程。
+
+需要排查启动或推理延迟时，分别使用 `./start-local.sh --verbose` 和 `./launch-chrome-gpu.sh --verbose`。前者增加模型预热、规划参数、HTTP 请求状态和每帧联合规划耗时，后者显示浏览器配置目录、日志路径和启动进程号。预热耗时只反映首次前向计算。权重覆盖率表示匹配的模型参数占比，实际航点执行情况请查看飞行日志。
+
 使用 Docker 时需另装 NVIDIA Container Toolkit，并具备基础镜像的拉取权限。准备相同的源码、渲染库和权重后运行以下命令。
 
 ```bash

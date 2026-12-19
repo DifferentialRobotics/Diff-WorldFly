@@ -29,7 +29,8 @@ class Config:
         self._data["sgm_time"] = 2 * self._data["radio_range"] / self._data["vel_max_train"]
         self._data["traj_num"] = self._data['horizon_num'] * self._data['vertical_num'] * self._data["radio_num"]
         self._validate()
-        print(f"YOPO config: {self.config_path}")
+        if os.environ.get("WORLDFLY_LOG_MODE") != "compact":
+            print(f"YOPO config: {self.config_path}")
 
     def _validate(self):
         if self._data["image_width"] != self._data["horizon_num"] * 32:

@@ -5,12 +5,13 @@ import argparse
 import base64
 import io
 import json
+import logging
 import math
 import os
 import sys
 import threading
 import time
-from contextlib import nullcontext
+from contextlib import nullcontext, redirect_stdout
 from pathlib import Path
 
 try:
@@ -532,6 +533,39 @@ def resolve_input_size(base_width, base_height, input_scale=None, input_width=No
     return width_patches * PATCH_SIZE, height_patches * PATCH_SIZE
 
 
+def cuda_autocast(enabled=True):
+    # Older Docker images only provide torch.cuda.amp.
+    if hasattr(getattr(torch, "amp", None), "autocast"):
+        return torch.amp.autocast("cuda", enabled=enabled)
+    return torch.cuda.amp.autocast(enabled=enabled)
+
+
+def load_da360_networks():
+    # Upstream reports the same optional dependency from two modules.
+    logger = logging.getLogger("dinov2")
+    unavailable = False
+
+    def keep_warning(record):
+        nonlocal unavailable
+        if record.getMessage() == "xFormers not available":
+            unavailable = True
+            return False
+        return True
+
+    logger.addFilter(keep_warning)
+    try:
+        import networks
+    finally:
+        logger.removeFilter(keep_warning)
+    if unavailable and os.environ.get("WORLDFLY_LOG_MODE") != "compact":
+        print("[DA360] Using PyTorch attention (optional xFormers unavailable).")
+    # Adapt only the legacy alias in DA360, never patch PyTorch globally.
+    module = sys.modules.get(networks.DA360.__module__)
+    if getattr(module, "autocast", None) is torch.cuda.amp.autocast:
+        module.autocast = cuda_autocast
+    return networks
+
+
 class DA360Runner:
     def __init__(self, model_path, input_scale=DEFAULT_INPUT_SCALE, input_width=None, input_height=None):
         if torch is None:
@@ -542,7 +576,7 @@ class DA360Runner:
             raise FileNotFoundError(f"DA360 checkpoint is missing: {model_path}")
 
         sys.path.insert(0, str(DA360_ROOT))
-        import networks  # pylint: disable=import-error,import-outside-toplevel
+        networks = load_da360_networks()
 
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         if self.device.type == "cuda":
@@ -571,11 +605,21 @@ class DA360Runner:
         self.input_scale = self.width / max(1, self.checkpoint_width)
 
         net_cls = getattr(networks, checkpoint["net"])
-        self.model = net_cls(
-            self.height,
-            self.width,
-            dinov2_encoder=checkpoint["dinov2_encoder"],
-        ).to(self.device)
+        # The optional backbone initializer checks an upstream training path.
+        # Report that separately from validation of the actual checkpoint.
+        output = io.StringIO()
+        try:
+            with redirect_stdout(output):
+                self.model = net_cls(
+                    self.height, self.width, dinov2_encoder=checkpoint["dinov2_encoder"],
+                ).to(self.device)
+        finally:
+            for line in output.getvalue().splitlines():
+                if line == "pretrained model is not available.":
+                    if os.environ.get("WORLDFLY_LOG_MODE") != "compact":
+                        print("[DA360] Optional backbone initializer absent; loading full checkpoint.")
+                else:
+                    print(line)
         model_state = self.model.state_dict()
         compatible_state = {}
         for key, value in checkpoint.items():
@@ -623,7 +667,7 @@ class DA360Runner:
                     if self.channels_last:
                         warm = warm.contiguous(memory_format=torch.channels_last)
                     with torch.inference_mode():
-                        amp_ctx = torch.cuda.amp.autocast() if self.use_amp else nullcontext()
+                        amp_ctx = cuda_autocast() if self.use_amp else nullcontext()
                         with amp_ctx:
                             compiled(warm)
                     self._compiled_model = compiled
@@ -673,14 +717,17 @@ class DA360Runner:
 
         if os.environ.get("DA360_NO_WARMUP") != "1":
             warmup = Image.new("RGB", (self.width, self.height), (0, 0, 0))
-            self.infer(warmup)
+            started = time.perf_counter()
+            self.infer(warmup, warmup=True)
+            if os.environ.get("WORLDFLY_LOG_MODE") != "compact":
+                print(f"[DA360] Warm-up: {(time.perf_counter() - started)*1000:.0f} ms")
 
-    def infer(self, image):
+    def infer(self, image, *, warmup=False):
         import time as _time
         _t = [_time.time()]
         def _lap(label):
             _t.append(_time.time())
-            if _t[-1] - _t[-2] > 0.1:  # 只打印 >100ms 的步骤
+            if not warmup and _t[-1] - _t[-2] > 0.1:  # 只打印 >100ms 的步骤
                 print(f"  [da360 infer] {label}: {1000*(_t[-1]-_t[-2]):.0f}ms", flush=True)
         # CPU work (resize, H2D, normalize) outside the GPU lock so the next
         # frame's decode/resize overlaps the current frame's GPU forward.
@@ -692,7 +739,7 @@ class DA360Runner:
         with self.lock:
             _lap("lock-acquired")
             with torch.inference_mode():
-                amp_context = torch.cuda.amp.autocast() if self.use_amp else nullcontext()
+                amp_context = cuda_autocast() if self.use_amp else nullcontext()
                 with amp_context:
                     outputs = self.model(tensor)
             _lap("model-forward")
@@ -706,7 +753,7 @@ class DA360Runner:
         if abs(scale - 1.0) > 1e-6:
             depth = depth * scale
         _lap("postprocess")
-        if _t[-1] - _t[0] > 0.5:
+        if not warmup and _t[-1] - _t[0] > 0.5:
             print(f"  [da360 infer] TOTAL: {1000*(_t[-1]-_t[0]):.0f}ms  ({self.width}x{self.height})", flush=True)
         return depth
 
@@ -951,7 +998,7 @@ class DA360Runner:
         )
         with self.lock:
             with torch.inference_mode():
-                amp_context = torch.cuda.amp.autocast() if self.use_amp else nullcontext()
+                amp_context = cuda_autocast() if self.use_amp else nullcontext()
                 with amp_context:
                     outputs = self.model(tensor)
         disp = outputs["pred_disp"].detach().float().cpu().numpy()[0, 0]

@@ -752,18 +752,19 @@ def yopo_plan_full():
         resp_payload.update(identity)
         resp = jsonify(resp_payload)
         t3 = time.perf_counter()
-        print(
-            f"[plan_full] decode={1000*(t_decode-t0):.0f}ms "
-            f"da360={1000*(t1-t_decode):.0f}ms "
-            f"polar={1000*(t_polar-t1):.1f}ms "
-            f"color+jpeg={1000*(t_color-t_polar):.0f}ms "
-            f"yopo={1000*(t2-t_color):.0f}ms "
-            f"preview={include_preview} "
-            f"prepare_preview={prepare_preview} "
-            f"authorized={planning_authorized} reason={planning_reason} "
-            f"json={1000*(t3-t2):.0f}ms total={1000*(t3-started):.0f}ms",
-            flush=True,
-        )
+        if os.environ.get("WORLDFLY_LOG_MODE") != "compact":
+            print(
+                f"[plan_full] decode={1000*(t_decode-t0):.0f}ms "
+                f"da360={1000*(t1-t_decode):.0f}ms "
+                f"polar={1000*(t_polar-t1):.1f}ms "
+                f"color+jpeg={1000*(t_color-t_polar):.0f}ms "
+                f"yopo={1000*(t2-t_color):.0f}ms "
+                f"preview={include_preview} "
+                f"prepare_preview={prepare_preview} "
+                f"authorized={planning_authorized} reason={planning_reason} "
+                f"json={1000*(t3-t2):.0f}ms total={1000*(t3-started):.0f}ms",
+                flush=True,
+            )
         return resp
     except (KeyError, TypeError, ValueError) as exc:
         return jsonify({"error": str(exc)}), 400
@@ -787,6 +788,30 @@ def parse_args():
     return p.parse_args()
 
 
+def run_local_api(host, port):
+    # Keep CUDA inference on the warm-up thread. Only the native loopback
+    # entrypoint opts into this concise development-server output.
+    from werkzeug.serving import WSGIRequestHandler, make_server
+
+    class LocalHandler(WSGIRequestHandler):
+        def log_request(self, code="-", size="-"):
+            code = int(code) if isinstance(code, int) else code
+            if os.environ.get("WORLDFLY_LOG_MODE") == "compact" and str(code).startswith(("2", "3")):
+                return
+            self.log_message("%s %s %s", self.command, self.path.split("?", 1)[0], code)
+
+    with make_server(host, port, app, threaded=False, request_handler=LocalHandler) as server:
+        print(f"[API] http://{host}:{port} (local development, single-threaded)")
+        server.serve_forever()
+
+
+def report_checkpoint(label, path, runner):
+    print(f"[{label}] {Path(path).name} · {runner.checkpoint_coverage:.2%} checkpoint coverage")
+    if runner.checkpoint_missing_keys or runner.checkpoint_unexpected_keys:
+        print(f"[{label}] WARNING: missing keys={runner.checkpoint_missing_keys}, "
+              f"unexpected keys={runner.checkpoint_unexpected_keys}", file=sys.stderr)
+
+
 def main():
     global da360_runner, yopo_runner
 
@@ -804,17 +829,24 @@ def main():
     if not torch.cuda.is_available():
         raise RuntimeError("combined DA360+YOPO service requires a CUDA GPU")
     torch.zeros(1, device="cuda")
-    print("[combined] Loading DA360 model...")
+    print(f"[CUDA] {torch.cuda.get_device_name()} · loading DA360 and YOPO...")
     da360_runner = DA360Runner(args.da360_model, input_scale=input_scale)
-    print(f"[combined] DA360 ready: {da360_runner.model_name} on {da360_runner.device}")
+    report_checkpoint("DA360", args.da360_model, da360_runner)
+    print(f"[DA360] {da360_runner.width}x{da360_runner.height} · {da360_runner.depth_mode}")
 
-    print("[combined] Loading YOPO model...")
     # Deferred so the Flask app and fake-runner contract tests do not require
     # the external YOPO checkout at import time.
     from yopo_bridge import YopoRunner  # pylint: disable=import-outside-toplevel
     yopo_runner = YopoRunner(args.yopo_model)
     yopo_runner.lock = threading.Lock()
-    print(f"[combined] YOPO ready on {yopo_runner.device}")
+    report_checkpoint("YOPO", args.yopo_model, yopo_runner)
+    authorized, reason = _planning_authorization()
+    if not authorized:
+        print(f"[YOPO] WARNING: planning disabled ({reason})", file=sys.stderr)
+    elif reason.startswith("experimental"):
+        print(f"[YOPO] WARNING: {reason}", file=sys.stderr)
+    if os.environ.get("WORLDFLY_LOG_MODE") and not args.debug and args.host == "127.0.0.1":
+        return run_local_api(args.host, args.port)
 
     print(f"[combined] Starting on {args.host}:{args.port} (single-threaded)")
     # threaded=False：跨线程 CUDA 首次推理慢 8 倍（~25ms→~220ms）。

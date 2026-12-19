@@ -109,6 +109,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self._resolved_static_path = None
         super().__init__(*args, directory=str(PROJECT_ROOT), **kwargs)
 
+    def log_request(self, code='-', size='-'):
+        code = int(code) if isinstance(code, int) else code
+        if os.environ.get('WORLDFLY_LOG_MODE') == 'compact' and str(code).startswith(('2', '3')):
+            return
+        # Never log the URL query, even during verbose troubleshooting.
+        path = getattr(self, 'path', '').split('?', 1)[0]
+        self.log_message('%s %s %s', getattr(self, 'command', '-'), path, code)
+
     def translate_path(self, path):
         """Return only the path pre-authorised by :meth:`_static_path`."""
         if self._resolved_static_path is not None:
@@ -421,7 +429,10 @@ if __name__ == '__main__':
     os.makedirs(PATHS_DIR, exist_ok=True)
     with ReusableTCPServer((host, port), Handler) as httpd:
         print(f"Diff-WorldFly running at http://{host}:{port}")
-        print(f"Gate-path persistence: {PATHS_DIR}")
+        if os.environ.get('WORLDFLY_LOG_MODE') != 'compact':
+            print(f"Gate-path persistence: {PATHS_DIR}")
+        if os.environ.get('WORLDFLY_LOG_MODE'):
+            print("Open in another terminal: ./launch-chrome-gpu.sh")
         print("Press Ctrl+C to stop")
         try:
             httpd.serve_forever()
