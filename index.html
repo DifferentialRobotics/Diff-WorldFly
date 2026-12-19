@@ -128,8 +128,8 @@
         /* Company logo (flight mode — above the bottom-edge Cesium/Google credits) */
         #game-logo {
             position: absolute; bottom: 48px; left: 50%; transform: translateX(-50%);
-            width: clamp(108px, 12vw, 180px); height: auto; filter: drop-shadow(0 1px 4px #000); z-index: 200; pointer-events: none;
-            opacity: 0.9; border: none; border-radius: 4px; padding: 0;
+            width: clamp(90px, 9vw, 136px); height: auto; filter: drop-shadow(0 1px 4px #000); z-index: 200; pointer-events: none;
+            opacity: .78; border: none; border-radius: 4px; padding: 0;
             background: transparent;
             display: none;
         }
@@ -190,11 +190,14 @@
             font-family: 'Courier New', monospace; font-size: 14px;
         }
         #hud.hidden { display: none; }
+        #hud-top-left, #hud-top-right, #hud-bottom-left {
+            padding: 7px 10px; border-radius: 6px; background: #06101cd9;
+        }
         #hud-top-left { position: absolute; top: 16px; left: 16px; }
         #hud-top-right { position: absolute; top: 54px; right: 16px; text-align: right; }
         #hud-bottom-center { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); text-align: center; }
-        #hud-bottom-left { position: absolute; bottom: 16px; left: 16px; }
-        .hud-label { color: #0a0; font-size: 11px; }
+        #hud-bottom-left { position: absolute; top: 116px; left: 16px; }
+        .hud-label { color: #b8d8ed; font-size: 11px; }
         .hud-value { color: #0f0; font-size: 16px; font-weight: bold; }
         .hud-subvalue { color: #0f0; font-size: 13px; font-weight: bold; }
         .hud-kmh { color: #8cff8c; font-size: 11px; font-weight: 600; }
@@ -205,7 +208,7 @@
             position: absolute;
             right: 16px;
             bottom: 64px;
-            width: min(380px, calc(100vw - 32px));
+            width: min(380px, 30vw, max(230px, calc(100vh - 390px)));
             z-index: 18;
             display: none;
             gap: 6px;
@@ -239,7 +242,7 @@
             justify-content: space-between;
             align-items: center;
             padding: 5px 8px;
-            background: linear-gradient(180deg, rgba(0, 0, 0, 0.68), rgba(0, 0, 0, 0));
+            background: #071629d9;
             color: #f8fafc;
             font-size: 12px;
             font-weight: 700;
@@ -247,8 +250,8 @@
             text-shadow: 0 1px 2px #000;
         }
         .panorama-status {
-            color: #7dd3fc;
-            font-size: 10px;
+            color: #b9e8ff;
+            font-size: 12px;
             font-weight: 600;
             letter-spacing: 0;
         }
@@ -527,9 +530,9 @@
         /* Settings panel */
         #settings-panel {
             position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-            width: 520px; max-height: 80vh; overflow-y: auto;
+            width: min(560px, 96vw); max-height: 80vh; overflow-y: auto;
             background: rgba(20,20,30,0.95); border: 1px solid #4272F5; border-radius: 12px;
-            padding: 24px; z-index: 200; display: none; pointer-events: auto; color: #ddd;
+            padding: 24px; z-index: 240; display: none; pointer-events: auto; color: #ddd;
         }
         #settings-panel.visible { display: block; }
         #settings-panel h2 { color: #4272F5; margin-bottom: 16px; font-size: 1.3em; }
@@ -541,7 +544,7 @@
         .setting-row label { flex: 1; }
         .setting-row .controls { display: flex; align-items: center; gap: 8px; }
         .assign-btn {
-            padding: 4px 12px; background: #335; border: 1px solid #4272F5; color: #4272F5;
+            padding: 4px 12px; background: #335; border: 1px solid #4272F5; color: #bad6ff;
             border-radius: 4px; cursor: pointer; font-size: 12px; pointer-events: auto;
         }
         .assign-btn:hover { background: #4272F5; color: #000; }
@@ -568,7 +571,7 @@
 
         /* Armed indicator */
         #armed-indicator {
-            position: absolute; top: 50%; right: 16px; transform: translateY(-50%);
+            position: absolute; top: 16px; left: 50%; transform: translateX(-50%);
             padding: 6px 16px; border-radius: 4px; font-weight: bold; font-size: 14px;
             z-index: 10; pointer-events: none;
         }
@@ -674,6 +677,53 @@
         #view-choice-hint {
             margin-top: 14px; font-family: 'Courier New', monospace; font-size: 12px; color: #8aa;
         }
+        #ui-language, #start-language, #map-orientation {
+            background: #15243b; color: white; border: 1px solid #507297;
+            padding: 6px 10px; border-radius: 6px; font-size: 14px;
+        }
+        #start-language { margin-bottom: 16px; }
+        #placement-card, #spawn-altitude-panel, #key-guide, #view-choice-panel {
+            background: rgba(8, 17, 33, .92); color: #edf5ff;
+            border: 1px solid #486383; border-radius: 12px;
+            font-family: system-ui, sans-serif;
+        }
+        #placement-card {
+            position: absolute; bottom: 54px; left: 50%; transform: translateX(-50%);
+            text-align: center; padding: 14px 20px; width: min(460px, 94vw);
+        }
+        #placement-mode-label, #placement-instructions, #spawn-coords {
+            position: static; transform: none; border: none; padding: 0; background: none;
+            color: #f1f6ff; line-height: 1.8;
+        }
+        #spawn-coords { color: #bad5ed; margin-top: 6px; }
+        #spawn-altitude-panel { bottom: 54px; width: min(288px, 94vw); font-size: 14px; }
+        #placement-instructions kbd, #view-choice-panel kbd {
+            background: #254977; color: white; border: 0; padding: 2px 6px; border-radius: 4px;
+        }
+        #loading-stage { width: min(300px, 70vw); height: 6px; margin-top: 18px; accent-color: #80baff; }
+        #loading-overlay:has(#cesium-token-change.visible) #loading-stage { display: none; }
+        #loading-progress { min-height: 24px; text-align: center; max-width: 90vw; font-size: 16px; }
+        #view-choice-panel { width: min(460px, 94vw); }
+        #view-choice-buttons button { width: 100%; color: white; border: 1px solid #5275ae; }
+        #view-choice-buttons button:hover, #view-choice-buttons button:focus-visible { background: #215cca; }
+        #view-choice-buttons small { display: block; margin-top: 6px; color: #c7dcff; }
+        #view-choice-hint { color: #d2def1; line-height: 1.6; }
+        #settings-panel h2, #view-choice-panel h2, #key-guide .guide-title, .spawn-altitude-title { color: #a6ceff; }
+        #key-guide { top: auto; bottom: 256px; transform: none; padding: 9px 12px; line-height: 1.8; }
+
+        .radar-label, .radar-range { left: 50%; transform: translateX(-50%); font-size: 10px; background: #081225db; padding: 2px 4px; }
+        #planning-warning {
+            position: absolute; z-index: 205; left: 50%; bottom: 110px; transform: translateX(-50%);
+            color: #ffdc94; background: #171306ed; border: 1px solid #af8533;
+            font: 14px/1.6 system-ui, sans-serif; border-radius: 8px; padding: 8px 16px;
+            max-width: 44vw; text-align: center; pointer-events: none;
+        }
+        @media (max-width: 1100px) {
+            #spawn-altitude-panel { bottom: auto; top: 64px; right: 3vw; }
+        }
+        @media (max-height: 670px) {
+            #key-guide { left: 210px; bottom: 54px; }
+        }
     </style>
 </head>
 <body>
@@ -689,6 +739,7 @@
             <img class="brand" src="asset/display/diff-white.png" alt="Differential Robotics">
             <h1>Diff-WorldFly</h1>
             <p>Visual Navigation &amp; Flight Simulation</p>
+            <select id="start-language" aria-label="Language / 语言"><option value="en">English</option><option value="zh-CN">简体中文</option></select>
             <div class="token-row">
                 <label for="cesium-token-input">Cesium ion Access Token</label>
                 <button id="cesium-token-clear" type="button" hidden>Clear saved token</button>
@@ -707,9 +758,10 @@
     <div id="loading-overlay">
         <div style="display:flex;flex-direction:column;align-items:center;">
 	            <img src="asset/display/diff-white.png" alt="Differential Robotics" style="width:min(300px,70vw);margin-bottom:20px;background:transparent;">
-	            <div style="text-align:center; margin-bottom: 12px;">Loading Google 3D Tiles world...</div>
-	            <div id="loading-progress" style="color: #4272F5;"></div>
-	            <button id="cesium-token-change" type="button">Change Cesium token</button>
+	            <div style="text-align:center; margin-bottom: 12px;">Preparing the flight scene</div>
+	            <div id="loading-progress" role="status"></div>
+	            <progress id="loading-stage" aria-labelledby="loading-progress"></progress>
+                <button id="cesium-token-change" type="button">Change Cesium token</button>
 	        </div>
 	    </div>
 
@@ -721,30 +773,32 @@
 
     <!-- Placement mode overlay -->
 	    <div id="placement-overlay">
-	        <div id="placement-mode-label">PLACEMENT MODE</div>
-	        <div id="spawn-coords"></div>
+	        <section id="placement-card">
+                <div id="placement-mode-label">Choose a start point</div>
+                <div id="placement-instructions">
+                    Search at top right or pan the map<br>
+                    <kbd>I</kbd> + click to place · <kbd>WASD</kbd> Adjust · <kbd>O</kbd> Confirm
+                </div>
+                <div id="spawn-coords"></div>
+            </section>
             <div id="spawn-altitude-panel">
-                <div class="spawn-altitude-title">SPAWN ALTITUDE (m)</div>
+                <div class="spawn-altitude-title">Start altitude (m)</div>
                 <div class="spawn-altitude-row">
                     <input type="range" id="spawn-altitude-range" min="0" max="1000" step="1" value="100" aria-label="Spawn altitude in metres">
                     <input type="number" id="spawn-altitude-input" min="0" max="20000" step="1" value="100" aria-label="Spawn altitude in metres">
                 </div>
-                <div id="spawn-altitude-hint">Scroll up or drag right = higher (+up). Scroll down or left = lower. Altitude cannot be negative.</div>
+                <div id="spawn-altitude-hint">Height above the ellipsoid. Choose a point above rooftops.</div>
             </div>
-	        <div id="placement-instructions">
-	            Search top-right, then hold <kbd>I</kbd> + click tiles to set 2D lon/lat &nbsp;|&nbsp; <kbd>WASD</kbd> nudge horizontally<br>
-	            <kbd>O</kbd> confirm &amp; fly &nbsp;|&nbsp; <kbd>Shift</kbd> faster nudge
-	        </div>
 	    </div>
 
     <div id="view-choice-overlay">
         <div id="view-choice-panel">
             <h2>Select Flight View</h2>
             <div id="view-choice-buttons">
-                <button class="primary-action" data-view-choice="first">First Person</button>
-                <button class="primary-action" data-view-choice="third">Third Person</button>
+                <button class="primary-action" data-view-choice="first"><kbd>1</kbd> First person <small>Onboard camera</small></button>
+                <button class="primary-action" data-view-choice="third"><kbd>2</kbd> Third person <small>Orbit around the drone</small></button>
             </div>
-            <div id="view-choice-hint">1 / O: First Person &nbsp;|&nbsp; 2: Third Person<br>Easy speed: ↑/↓ forward/back, Shift boost, Tab &gt; Easy Max Speed</div>
+            <div id="view-choice-hint"></div>
         </div>
     </div>
 
@@ -822,8 +876,9 @@
         </div>
     </div>
 
-    <!-- North-up 360-depth top-down view (not a physical radar) -->
-    <div id="radar-panel" title="Left-click to set a waypoint. Relative mode maps the circle to a nominal 20 m test radius; depth remains non-metric.">
+    <div id="planning-warning" role="status" hidden></div>
+    <!-- 360-depth top-down view (not a physical radar) -->
+    <div id="radar-panel" title="SO3 · Click to set a waypoint. Relative depth uses a 20 m test radius only.">
         <canvas id="radar-canvas" width="190" height="190"></canvas>
         <div id="depth-topdown-mode" class="radar-label">WAITING FOR DEPTH</div>
         <div id="depth-topdown-range" class="radar-range">R --</div>
@@ -842,7 +897,18 @@
     <!-- Settings panel -->
     <div id="settings-panel">
         <button id="close-settings-btn">&times;</button>
-        <h2>Controller Settings</h2>
+        <h2>Settings</h2>
+        <div class="setting-row">
+            <label for="ui-language">Language / 语言</label>
+            <select id="ui-language"><option value="en">English</option><option value="zh-CN">简体中文</option></select>
+        </div>
+        <div class="setting-row">
+            <label for="map-orientation">Map orientation</label>
+            <select id="map-orientation">
+                <option value="heading">Heading up</option>
+                <option value="north">North up</option>
+            </select>
+        </div>
 
         <h3>Display</h3>
         <div class="setting-row">
@@ -872,9 +938,6 @@
                         aria-label="Clear flight path history and restart from the current position">Clear</button>
             </div>
         </div>
-
-        <h3>Race Course</h3>
-        <div style="font-size:12px;color:#777;margin:-4px 0 8px;">Gate rendering is disabled in Google Tiles mode for this migration step.</div>
 
         <h3>RC Channel Assignment</h3>
         <div id="channel-assignments"></div>
@@ -915,7 +978,7 @@
             </div>
         </div>
         <div style="font-size:12px;color:#8aa;margin:-2px 0 8px;line-height:1.4;">
-            Easy: sticks command velocity and release into brake/hold. FPV: manual body rates and motor thrust. Level: self-level roll/pitch with manual thrust—there is no altitude hold. SO3: YOPO waypoint auto-flight; a connected RC transmitter continuously moves a 50 m rolling goal, while other inputs use G+scene click or the depth circle. C cancels a fixed goal. In relative-depth mode, a circle click is a nominal 20 m interaction test only and cannot authorize a YOPO trajectory.
+            Easy brakes on release. FPV uses manual thrust. Level stabilizes tilt with manual thrust—there is no altitude hold. In SO3, use G + click for a waypoint or C to cancel. A connected RC transmitter continuously moves a 50 m rolling goal. Relative depth supports test clicks only.
         </div>
         <div class="setting-row">
             <label>Easy Max Speed (m/s; 83.3 = 300 km/h)</label>

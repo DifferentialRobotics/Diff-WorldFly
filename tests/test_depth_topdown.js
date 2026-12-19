@@ -1,4 +1,4 @@
-/** Pure contract tests for the north-up 360-depth top-down renderer. */
+/** Pure contract tests for the 360-depth top-down renderer. */
 import assert from 'node:assert/strict';
 import {
     bodyAzimuthToWorld,
@@ -154,5 +154,25 @@ assert.equal(normalizeDepthPolarScan({
     angle_positive: 'body-left',
     values: Array(721).fill(1),
 }), null, 'oversized scans fail closed');
+
+
+// A forward click must follow the nose even while the observer orbits.
+for (const yaw of [-180, -90, -37, 0, 45, 90, 270, 360]) {
+    const bearing = simYawToCompassBearingDeg(yaw);
+    const forward = bodyAzimuthToWorld(0, yaw);
+    const click = topdownClickToGoalOffset(metric, 95, 53, 190, 190, undefined, bearing);
+    close(click.east, forward.east * 10, 'heading-up click east');
+    close(click.north, forward.north * 10, 'heading-up click north');
+    const rotated = new FakeContext();
+    drawDepthTopdown(rotated, { width: 190, height: 190 }, metric, {
+        currentYawDeg: yaw, captureYawDeg: yaw - 20,
+        originOffset: click, mapBearingDeg: bearing,
+    });
+    close(rotated.moves[0].x, 95, 'world offset drawn at clicked x');
+    close(rotated.moves[0].y, 53, 'world offset drawn at clicked y');
+}
+const rightOfEast = topdownClickToGoalOffset(relative, 179, 95, 190, 190, 20, 90);
+close(rightOfEast.north, -20, 'right of east is south');
+assert.equal(rightOfEast.mapping, 'relative-test');
 
 console.log('depth top-down tests: passed');

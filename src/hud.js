@@ -19,6 +19,7 @@
  * HUD overlay — updates HTML elements with drone telemetry, FPS, controller status.
  */
 
+import { t } from './ui-language.js';
 import { formatLap } from './gates.js';
 
 /**
@@ -171,7 +172,7 @@ export class HUD {
                 stabilized: 'AIR SPD / THR',
                 so3: 'ACT / POLY5 REF (m/s)',
             };
-            this.speedCommandLabelEl.textContent = labels[drone.flightMode] || 'FAILSAFE';
+            this.speedCommandLabelEl.textContent = t(labels[drone.flightMode] || 'FAILSAFE');
         }
         if (this.speedHintEl) {
             let hint = '';
@@ -197,17 +198,17 @@ export class HUD {
             } else {
                 hint = 'Invalid flight mode: controller is in failsafe.';
             }
-            this.speedHintEl.textContent = hint;
+            this.speedHintEl.textContent = t(hint);
         }
         // Controller status
         if (this.controllerEl) {
             if (controller.connected) {
                 const name = controller.gamepadName || 'Gamepad';
-                this.controllerEl.textContent = name.includes('(HID)') ? 'HID Connected' : 'Gamepad';
+                this.controllerEl.textContent = t(name.includes('(HID)') ? 'HID Connected' : 'Gamepad');
                 this.controllerEl.style.color = '#4272F5';
                 this.controllerEl.title = name;
             } else {
-                this.controllerEl.textContent = 'Keyboard';
+                this.controllerEl.textContent = t('Keyboard');
                 this.controllerEl.style.color = '#0f0';
                 this.controllerEl.title = 'Keyboard';
             }
@@ -216,10 +217,10 @@ export class HUD {
         // Armed indicator
         if (this.armedEl) {
             if (controller.armed) {
-                this.armedEl.textContent = 'ARMED';
+                this.armedEl.textContent = t('ARMED');
                 this.armedEl.className = 'armed';
             } else {
-                this.armedEl.textContent = 'DISARMED';
+                this.armedEl.textContent = t('DISARMED');
                 this.armedEl.className = 'disarmed';
             }
         }

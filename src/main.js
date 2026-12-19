@@ -23,6 +23,7 @@
  * from the original simulator.
  */
 
+import { setupLanguage, progressText, t } from './ui-language.js';
 import { CesiumWorld } from './cesium-world.js?v=20260817-final-goal-clearance-a1';
 import {
     clearCesiumIonToken,
@@ -44,6 +45,7 @@ import {
 import { FixedStepScheduler } from './fixed-step-scheduler.js?v=20260811';
 import { demoPerformance } from './demo-performance.js?v=20260814-path-collision-a2';
 import {
+    simYawToCompassBearingDeg,
     drawDepthTopdown,
     depthTopdownLabels,
     topdownClickToGoalOffset,
@@ -116,7 +118,7 @@ const PANORAMA_PRELOAD_REQUIRED = urlNumber(
     0,
     1,
 ) >= 0.5;
-const VIEW_CHOICE_HINT_HTML = '1 / O: First Person &nbsp;|&nbsp; 2: Third Person<br>Easy speed: ↑/↓ forward/back, Shift boost, Tab &gt; Easy Max Speed';
+const VIEW_CHOICE_HINT_HTML = '<kbd>V</kbd> Switch view during flight · <kbd>Tab</kbd> Settings';
 const MAX_PLACEMENT_FRAME_DT = 0.05;
 const SETTINGS_READ_INTERVAL_MS = 100;
 const DEPTH_TOPDOWN_MAX_AGE_MS = 250;
@@ -197,18 +199,19 @@ function syncSpawnAltitudeControls() {
 function setProgress(message, isError = false) {
     const el = document.getElementById('loading-progress');
     if (!el) return;
-    el.textContent = message;
-    el.style.color = isError ? '#f44' : '#4272F5';
+    // Only counted scan views and cube faces have measurable progress.
+    // A camera retry number is not a completion fraction.
+    const stage = document.getElementById('loading-stage');
+    const count = message.match(/(?:collision tiles [^(]+\(|face )(\d+)\/(\d+)/);
+    if (count && !isError) {
+        stage.max = Number(count[2]);
+        stage.value = Number(count[1]) - 1;
+    } else {
+        stage.removeAttribute('value');
+    }
+    el.textContent = isError ? message : progressText(message);
+    el.style.color = isError ? '#ffaaaa' : '#b4dfff';
     if (!isError) document.getElementById('cesium-token-change')?.classList.remove('visible');
-}
-
-function escapeHtml(value) {
-    return String(value)
-        .replaceAll('&', '&amp;')
-        .replaceAll('<', '&lt;')
-        .replaceAll('>', '&gt;')
-        .replaceAll('"', '&quot;')
-        .replaceAll("'", '&#039;');
 }
 
 function shortStatusMessage(value, maxLength = 96) {
@@ -261,11 +264,25 @@ function describeCoverageGaps(coverage, referenceLocal = { x: 0, z: 0 }) {
     return `coverage ${loaded}/${total} (${pct}%); unresolved ${missing.length}; nearest ${nearest.join(', ')}`;
 }
 
+let lateFrame = null;
 function updatePanoramaReadinessIndicator() {
     const el = document.getElementById('panorama-rgb-readiness');
     if (!el) return;
 
     const state = panoramaSensor?.getDepthState?.() || null;
+    const warning = document.getElementById('planning-warning');
+    if (warning) {
+        const late = state?.goalId && state.goalId === lateFrame?.goalId
+            && state.generation === lateFrame.generation && !state.planningPaused
+            && lateFrame.count >= 3 && performance.now() - lateFrame.seenAt < 1800
+            && drone && Math.hypot(drone.vx, drone.vy, drone.vz) < 0.5;
+        warning.hidden = !late || mode !== 'flight' || document.getElementById('clean-mode-toggle')?.checked;
+        if (!warning.hidden) {
+            const reason = lateFrame.fetchStarted ? 'Planning frame expired' : 'Frame expired before inference';
+            const text = `${t(reason)} (${Math.round(lateFrame.frameAgeMs)} ms) · ${t('C to cancel')}`;
+            if (warning.textContent !== text) warning.textContent = text;
+        }
+    }
     const totalFaces = Number.isFinite(Number(state?.rgbTotalFaces))
         ? Math.max(1, Math.round(Number(state.rgbTotalFaces)))
         : 6;
@@ -291,29 +308,32 @@ function updatePanoramaReadinessIndicator() {
         title = 'Waiting for the first panorama capture.';
     }
 
-    const renderKey = `${displayState}|${label}|${title}`;
+    const renderKey = `${document.documentElement.lang}|${displayState}|${label}|${title}`;
     if (renderKey === lastPanoramaReadinessState) return;
     lastPanoramaReadinessState = renderKey;
-    el.textContent = label;
+    el.textContent = t(label);
     el.dataset.state = displayState;
-    el.title = title;
+    el.title = t(title);
 }
 
 function updateViewChoiceHint() {
     const el = document.getElementById('view-choice-hint');
     if (!el) return;
-    if (!flightStartWarnings.length) {
-        el.innerHTML = VIEW_CHOICE_HINT_HTML;
-        return;
+    const warnings = new Set(flightStartWarnings.map(message => message.startsWith('panorama')
+        ? 'Panorama capture incomplete.'
+        : 'Some map tiles are still loading. Wait for nearby buildings to appear before flying.'));
+    el.title = flightStartWarnings.join('\n');
+    el.innerHTML = VIEW_CHOICE_HINT_HTML;
+    for (const message of warnings) {
+        const note = document.createElement('div');
+        note.style.color = '#fcd57c';
+        note.textContent = message;
+        el.appendChild(note);
     }
-    const warnings = flightStartWarnings
-        .map(message => escapeHtml(message))
-        .join('<br>');
-    el.innerHTML = `${VIEW_CHOICE_HINT_HTML}<br><span style="color:#fbbf24">Preload warning: ${warnings}. Tiles may continue loading after takeoff.</span>`;
 }
 
 function showError(error) {
-    reportUserError('Startup failed', error, { overlay: true, intervalMs: 0 });
+    reportUserError(t('Startup failed'), error, { overlay: true, intervalMs: 0 });
     document.getElementById('cesium-token-change')?.classList.add('visible');
 }
 
@@ -332,7 +352,7 @@ function refreshTokenForm() {
     const saved = !!resolveCesiumIonToken();
     const input = document.getElementById('cesium-token-input');
     input.required = !saved;
-    input.placeholder = saved ? 'Saved token · enter a replacement to change' : 'Paste your token here';
+    input.placeholder = t(saved ? 'Saved token · enter a replacement to change' : 'Paste your token here');
     document.getElementById('cesium-token-clear').hidden = !saved;
 }
 
@@ -465,7 +485,7 @@ export async function startTilesMode(tokenSetupOverride = null) {
             requestAnimationFrame(gameLoop);
         }
     } catch (e) {
-        showError(new Error(startupHint(e)));
+        showError(new Error(t(startupHint(e))));
     } finally {
         startTilesModeInProgress = false;
     }
@@ -619,6 +639,7 @@ async function preloadInitialFlightViewsBeforeControl() {
         world.setCameraFromDroneTransform(cameraTransform, getCameraHFov());
     }, settleOptions);
     demoPerformance.recordPreload('firstPerson', { ready: firstReady });
+    if (!firstReady) rememberFlightStartWarning('First-person view tiles still loading');
     if (!firstReady && FLIGHT_PRELOAD_STRICT) {
         throw new Error('First-person flight view tiles did not finish loading before control.');
     }
@@ -636,22 +657,28 @@ async function preloadInitialFlightViewsBeforeControl() {
         world.showAircraft(false);
     }
     demoPerformance.recordPreload('thirdPerson', { ready: thirdReady });
+    if (!thirdReady) rememberFlightStartWarning('Third-person view tiles still loading');
     if (!thirdReady && FLIGHT_PRELOAD_STRICT) {
         throw new Error('Third-person flight view tiles did not finish loading before control.');
     }
 }
 
 async function settleFlightView(label, applyView, settleOptions) {
-    let ready = false;
     for (let attempt = 1; attempt <= FLIGHT_PRELOAD_VIEW_ATTEMPTS; attempt++) {
         if (attempt > 1) {
             setProgress(`Waiting for ${label} tiles (${attempt}/${FLIGHT_PRELOAD_VIEW_ATTEMPTS})...`);
         }
         applyView();
-        ready = await world.settleCurrentCameraView(settleOptions);
+        // In normal mode retries share one time budget per camera.
+        // Strict runs retain the full timeout for every attempt.
+        const ready = await world.settleCurrentCameraView({
+            ...settleOptions,
+            timeoutMs: FLIGHT_PRELOAD_STRICT ? settleOptions.timeoutMs
+                : settleOptions.timeoutMs / FLIGHT_PRELOAD_VIEW_ATTEMPTS,
+        });
         if (ready) return true;
     }
-    return ready;
+    return false;
 }
 
 function setupCesiumPlacementHandler() {
@@ -796,10 +823,12 @@ function setupFlightGoalClickHandler() {
         const rw = radarCanvas.width, rh = radarCanvas.height;
         const clickGoal = topdownClickToGoalOffset(
             polarFrame?.scan,
-            e.offsetX,
-            e.offsetY,
+            e.offsetX * rw / (radarCanvas.clientWidth || rw),
+            e.offsetY * rh / (radarCanvas.clientHeight || rh),
             rw,
             rh,
+            undefined,
+            displayedBearing,
         );
         if (!clickGoal) return;
         if (clickGoal.mapping === 'relative-test') {
@@ -1026,6 +1055,7 @@ async function confirmSpawnAndFly() {
         controller.armed = true;
         panoramaSensor?.reset();
 
+        document.getElementById('planning-warning').hidden = true;
         mode = 'loading';
         applyDisplaySettings();
         document.getElementById('loading-overlay')?.classList.add('visible');
@@ -1068,7 +1098,7 @@ async function confirmSpawnAndFly() {
                 (!FLIGHT_PRELOAD_STRICT || preload.finalIdle === true);
             if (!preloadReady) {
                 const coverageText = preload && preload.coverage ? `${pct}%` : 'unknown';
-                const deadlineText = preload?.deadlineExceeded ? ', deadline=60s' : '';
+                const deadlineText = preload?.deadlineExceeded ? `, deadline=${FLIGHT_PRELOAD_VIEW_TIMEOUT_MS / 1000}s` : '';
                 const message = `flight tile preload incomplete: idle=${preload ? preload.finalIdle : false}, coverage=${coverageText}${deadlineText}; ${coverageDetail}`;
                 if (FLIGHT_PRELOAD_STRICT) {
                     throw new Error(message);
@@ -1189,7 +1219,20 @@ function startFlight(viewMode = 'first') {
         };
         panoramaSensor.onDepthResult = (latencyMs) => { flightLogger?.recordDepth(latencyMs); };
         panoramaSensor.onYopoLatency = (latencyMs) => { flightLogger?.recordYopo(latencyMs); };
-        panoramaSensor.onPerceptionMetrics = (metrics) => { flightLogger?.recordPerception(metrics); };
+        panoramaSensor.onPerceptionMetrics = (metrics) => {
+            flightLogger?.recordPerception(metrics);
+            if (metrics.mode !== 'planning') return;
+            if (metrics.dropReason === 'planning-frame-too-old') {
+                const { goalId, generation, fetchStarted, frameAgeMs } = metrics;
+                const seenAt = performance.now();
+                const repeated = lateFrame && lateFrame.goalId === goalId
+                    && lateFrame.generation === generation && seenAt - lateFrame.seenAt < 1800;
+                lateFrame = { goalId, generation, fetchStarted, frameAgeMs, seenAt,
+                    count: repeated ? lateFrame.count + 1 : 1 };
+            } else if (lateFrame?.goalId === metrics.goalId && lateFrame?.generation === metrics.generation) {
+                lateFrame = null;
+            }
+        };
     }
 
     // Setup click-to-goal for ideal mode
@@ -1220,7 +1263,7 @@ function updateSpawnUI() {
     const coordsEl = document.getElementById('spawn-coords');
     if (coordsEl && world && spawnPoint) {
         coordsEl.style.display = 'block';
-        coordsEl.textContent = `Spawn: ${world.describeSpawn(spawnPoint, spawnAltitudeMeters)}`;
+        coordsEl.textContent = world.describeSpawn(spawnPoint, spawnAltitudeMeters);
     }
 }
 
@@ -1263,11 +1306,15 @@ function getCameraHFov(now = performance.now()) {
     return cachedHFov;
 }
 
+let displayedBearing = 0;
 function drawRadar() {
     const panel = document.getElementById('radar-panel');
     const canvas = document.getElementById('radar-canvas');
     if (!panel || !canvas || !drone) return;
-    if (mode !== 'flight') { panel.classList.remove('visible'); return; }
+    if (mode !== 'flight' || document.getElementById('clean-mode-toggle')?.checked) {
+        panel.classList.remove('visible');
+        return;
+    }
     panel.classList.add('visible');
 
     const ctx = canvas.getContext('2d');
@@ -1277,7 +1324,12 @@ function drawRadar() {
         : Infinity;
     const scan = scanAgeMs <= DEPTH_TOPDOWN_MAX_AGE_MS ? polarFrame?.scan || null : null;
     const goal = drone._idealGoal;
+    const follow = document.getElementById('map-orientation').value === 'heading';
+    displayedBearing = follow ? simYawToCompassBearingDeg(drone.yaw) : 0;
     drawDepthTopdown(ctx, canvas, scan, {
+        mapBearingDeg: displayedBearing,
+        waitingText: t('Waiting for depth'),
+        testText: t('TEST'),
         captureYawDeg: polarFrame?.captureYawDeg ?? drone.yaw,
         currentYawDeg: drone.yaw,
         originOffset: scan?.metric && polarFrame?.capturePosition
@@ -1292,17 +1344,18 @@ function drawRadar() {
     });
 
     const labels = depthTopdownLabels(scan);
+    const heading = t(follow ? 'Heading up' : 'North up');
     const modeLabel = document.getElementById('depth-topdown-mode');
     const rangeLabel = document.getElementById('depth-topdown-range');
     if (modeLabel) {
         modeLabel.textContent = polarFrame && !scan
-            ? `STALE DEPTH · ${Math.round(scanAgeMs)}ms`
-            : labels.mode;
+            ? t('Depth expired')
+            : t(labels.mode);
     }
     if (rangeLabel) {
         rangeLabel.textContent = scan
-            ? `${labels.range} · ${Math.round(scanAgeMs)}ms`
-            : labels.range;
+            ? `${heading} · ${scan.metric ? labels.range : t('Test 20 m')}`
+            : heading;
     }
 }
 
@@ -1512,6 +1565,10 @@ function applyDisplaySettings() {
     const logo = document.getElementById('game-logo');
     const keyGuide = document.getElementById('key-guide');
     const hudEl = document.getElementById('hud');
+    if (cleanMode || mode !== 'flight') {
+        document.getElementById('planning-warning').hidden = true;
+        document.getElementById('radar-panel').classList.remove('visible');
+    }
     if (cleanMode) {
         logo?.classList.remove('visible');
         keyGuide?.classList.remove('visible');
@@ -1629,46 +1686,21 @@ function updateKeyGuide() {
     const isFPV = fm === 'fpv';
     const isStab = fm === 'stabilized';
     const isSO3 = fm === 'so3';
-    const title = isFPV ? 'FLIGHT CONTROLS - FPV' : isStab ? 'FLIGHT CONTROLS - LEVEL' : isSO3 ? 'FLIGHT CONTROLS - SO3 (YOPO AUTO)' : 'FLIGHT CONTROLS - EASY';
-
-    const rows = isFPV ? [
-        '<kbd>↑ ↓</kbd>  Pitch Forward / Back',
-        '<kbd>← →</kbd>  Roll Left / Right',
-        '<kbd>W S</kbd>  Motor Thrust',
-        '<kbd>A D</kbd>  Yaw Left / Right',
-        '<span style="color:#8cff8c">Nose down builds forward speed</span>',
-    ] : isStab ? [
-        '<kbd>↑ ↓</kbd>  Tilt Forward / Back',
-        '<kbd>← →</kbd>  Tilt Left / Right (auto-level)',
-        '<kbd>W S</kbd>  Throttle Up / Down',
-        '<kbd>A D</kbd>  Yaw Left / Right',
-    ] : isSO3 ? [
-        '<span style="color:#8cff8c">Automatic trajectory control · flight sticks ignored</span>',
-        '<kbd>G+scene</kbd> / depth-circle click: Set waypoint',
-        '<kbd>C</kbd>    Cancel waypoint',
-    ] : [
-        '<kbd>↑ ↓</kbd>  Forward / Back',
-        '<kbd>← →</kbd>  Strafe Left / Right',
-        '<kbd>W S</kbd>  Climb / Descend',
-        '<kbd>A D</kbd>  Yaw Left / Right',
-        '<kbd>Q E</kbd>  Camera Tilt',
+    const title = isFPV ? 'FPV' : isStab ? 'Level' : isSO3 ? 'SO3 · YOPO' : 'Easy';
+    const rows = isSO3 ? [] : [
+        `<kbd>↑ ↓ ← →</kbd> ${isFPV ? 'Pitch / roll' : isStab ? 'Tilt' : 'Move'}`,
+        `<kbd>W S</kbd> ${isFPV || isStab ? 'Thrust' : 'Climb / descend'}`,
+        '<kbd>A D</kbd> Yaw',
+        ...(!isStab && !isFPV ? ['<kbd>Q E</kbd> Camera tilt · <kbd>Shift</kbd> Boost'] : []),
     ];
     rows.push(
-        '<kbd>Space</kbd> Arm / Disarm',
-        ...(isSO3 || isStab ? [] : ['<kbd>Shift</kbd> Boost']),
-        '<kbd>R</kbd>    Reset',
-        `<kbd>V</kbd>    View (${cameraMode === 'third' ? 'Third' : 'First'})`,
-        '<kbd>M</kbd>    Flight Mode (FPV/Easy)',
-        '<kbd>P</kbd>    Placement mode',
-        `<kbd>Tab</kbd>  ${isFPV ? 'Settings' : 'Settings / Easy Max Speed'}`,
+        ...(isSO3 ? ['<kbd>G</kbd> + click to set waypoint', '<kbd>C</kbd> Cancel waypoint']
+            : ['<kbd>Tab</kbd> Select SO3 for waypoints']),
+        '<kbd>Space</kbd> Arm / disarm · <kbd>R</kbd> Reset',
+        '<kbd>V</kbd> View · <kbd>P</kbd> Start point',
+        ...(isSO3 ? ['<kbd>Tab</kbd> Settings'] : []),
     );
-    if (cameraMode === 'third') {
-        rows.push(
-            '<kbd>L/R Mouse</kbd> Orbit observer',
-            '<kbd>Wheel</kbd> Zoom',
-            '<kbd>Middle</kbd> Pan / height',
-        );
-    }
+    if (cameraMode === 'third') rows.push('Drag to orbit · Scroll to zoom');
     const html = `<div class="guide-title">${title}</div>\n${rows.join('\n')}`;
     if (el.innerHTML !== html) el.innerHTML = html;
     if (!cleanMode) {
@@ -1838,7 +1870,7 @@ function setupKeyboard() {
             }
             if (e.code === 'Escape' && sceneLoaded) {
                 e.preventDefault();
-                if (window.confirm('Return to placement mode?')) enterPlacementMode(false);
+                if (window.confirm(t('Return to placement mode?'))) enterPlacementMode(false);
             }
         }
     }, true);
@@ -1880,6 +1912,7 @@ function setupStartUI() {
 }
 
 function initializeAppShell() {
+    setupLanguage();
     setupStartUI();
     setupKeyboard();
     setupSpawnAltitudeControls();

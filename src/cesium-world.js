@@ -2019,6 +2019,11 @@ export class CesiumWorld {
         const baselineProfile = demoPerformance.config.profile === 'baseline';
         const leanStreaming = baselineProfile && this.panoramaLeanStreaming;
 
+        // The hidden tileset supplies RGB and explicit calibration rays only.
+        // Exclude it from automatic camera-height queries: on WebGL2 those
+        // queries synchronously read mesh buffers back to the CPU per face.
+        // The flight viewer retains its independent collision-enabled tileset.
+        setIfPresent('enableCollision', false);
         setIfPresent('maximumScreenSpaceError', this.panoramaTileSSE);
         setIfPresent('cullRequestsWhileMoving', false);
         setIfPresent('preloadWhenHidden', baselineProfile && !leanStreaming);
@@ -2120,6 +2125,10 @@ export class CesiumWorld {
             },
         });
 
+        // This camera is pose-driven and never accepts user input. Cesium's
+        // automatic terrain adjustment would query tile mesh heights on each
+        // cube face and could shift the sensor away from the frozen pose.
+        viewer.scene.screenSpaceCameraController.enableCollisionDetection = false;
         viewer.scene.fog.enabled = false;
         viewer.scene.highDynamicRange = false;
         if ('resolutionScale' in viewer) viewer.resolutionScale = 1;

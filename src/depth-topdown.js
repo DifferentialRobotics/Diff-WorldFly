@@ -1,5 +1,5 @@
 /**
- * North-up top-down visualization for a compact 360-degree depth polar scan.
+ * Heading-up or north-up visualization for a compact 360-degree depth polar scan.
  *
  * Coordinate contracts:
  *   simulation world: +X east, +Z north, +Y up
@@ -129,6 +129,7 @@ export function topdownClickToGoalOffset(
     canvasWidth,
     canvasHeight,
     relativeTestRadiusM = RELATIVE_TEST_CLICK_RADIUS_M,
+    mapBearingDeg = 0,
 ) {
     const normalized = scan?.schemaVersion === 1 ? scan : normalizeDepthPolarScan(scan);
     const width = finiteNumber(canvasWidth);
@@ -147,14 +148,26 @@ export function topdownClickToGoalOffset(
         : finiteNumber(relativeTestRadiusM);
     if (!(nominalRadiusM > 0)) return null;
     return Object.freeze({
-        east: dx / plotRadius * nominalRadiusM,
-        north: -dy / plotRadius * nominalRadiusM,
+        ...rotateOffset({
+            east: dx / plotRadius * nominalRadiusM,
+            north: -dy / plotRadius * nominalRadiusM,
+        }, -mapBearingDeg),
         radiusM: nominalRadiusM,
         mapping: normalized.metric ? 'metric' : 'relative-test',
     });
 }
 
-function drawCompass(ctx, cx, cy, radius) {
+// Rotate world east/north into screen right/up. Clicks use the inverse.
+function rotateOffset(offset, degrees) {
+    if (!offset || !degrees) return offset;
+    const a = degrees * Math.PI / 180;
+    return {
+        east: offset.east * Math.cos(a) - offset.north * Math.sin(a),
+        north: offset.east * Math.sin(a) + offset.north * Math.cos(a),
+    };
+}
+
+function drawCompass(ctx, cx, cy, radius, bearing) {
     ctx.save();
     ctx.strokeStyle = 'rgba(125, 211, 252, 0.20)';
     ctx.lineWidth = 1;
@@ -169,12 +182,11 @@ function drawCompass(ctx, cx, cy, radius) {
     ctx.font = '700 10px monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#fb7185';
-    ctx.fillText('N', cx, cy - radius + 8);
-    ctx.fillStyle = '#94a3b8';
-    ctx.fillText('E', cx + radius - 7, cy);
-    ctx.fillText('S', cx, cy + radius - 7);
-    ctx.fillText('W', cx - radius + 7, cy);
+    for (const [i, label] of ['N', 'E', 'S', 'W'].entries()) {
+        const a = (90 * i - bearing) * Math.PI / 180;
+        ctx.fillStyle = i === 0 ? '#fb7185' : '#cbd5e1';
+        ctx.fillText(label, cx + (radius - 8) * Math.sin(a), cy - (radius - 8) * Math.cos(a));
+    }
     ctx.restore();
 }
 
@@ -205,15 +217,22 @@ function drawDroneHeading(ctx, cx, cy, yawDeg) {
 
 /**
  * Draw the latest scan. ``captureYawDeg`` rotates the captured body-relative
- * scan into north-up world coordinates; ``currentYawDeg`` draws live heading.
+ * scan into world coordinates. Subtract the displayed bearing from both yaws.
  */
 export function drawDepthTopdown(ctx, canvas, scan, {
     captureYawDeg = 0,
     currentYawDeg = captureYawDeg,
     originOffset = null,
     goalOffset = null,
+    mapBearingDeg = 0,
+    waitingText = 'WAITING FOR 360 DEPTH',
+    testText = 'TEST',
 } = {}) {
     if (!ctx || !canvas) return false;
+    captureYawDeg -= mapBearingDeg;
+    currentYawDeg -= mapBearingDeg;
+    originOffset = rotateOffset(originOffset, mapBearingDeg);
+    goalOffset = rotateOffset(goalOffset, mapBearingDeg);
     const normalized = scan?.schemaVersion === 1 ? scan : normalizeDepthPolarScan(scan);
     const width = Number(canvas.width || 0);
     const height = Number(canvas.height || 0);
@@ -310,7 +329,7 @@ export function drawDepthTopdown(ctx, canvas, scan, {
                 if (!normalized.metric) {
                     ctx.font = '700 8px monospace';
                     ctx.textAlign = 'center';
-                    ctx.fillText('TEST', gx, gy - 7);
+                    ctx.fillText(testText, gx, gy - 7);
                 }
                 ctx.restore();
             }
@@ -319,11 +338,11 @@ export function drawDepthTopdown(ctx, canvas, scan, {
         ctx.fillStyle = '#64748b';
         ctx.font = '10px monospace';
         ctx.textAlign = 'center';
-        ctx.fillText('WAITING FOR 360 DEPTH', cx, cy - 18);
+        ctx.fillText(waitingText, cx, cy - 18);
     }
     ctx.restore();
 
-    drawCompass(ctx, cx, cy, radius);
+    drawCompass(ctx, cx, cy, radius, mapBearingDeg);
     drawDroneHeading(ctx, cx, cy, currentYawDeg);
     return !!normalized;
 }

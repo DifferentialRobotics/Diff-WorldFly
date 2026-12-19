@@ -122,7 +122,7 @@ const { CesiumWorld } = await import('../src/cesium-world.js?scheduler-test');
 // hidden-view, desired-leaf, or prefer-leaf over-fetch.
 {
     const propertyNames = [
-        'maximumScreenSpaceError', 'cullRequestsWhileMoving',
+        'enableCollision', 'maximumScreenSpaceError', 'cullRequestsWhileMoving',
         'preloadWhenHidden', 'preloadFlightDestinations',
         'foveatedScreenSpaceError', 'dynamicScreenSpaceError',
         'dynamicScreenSpaceErrorDensity', 'dynamicScreenSpaceErrorFactor',
@@ -136,6 +136,9 @@ const { CesiumWorld } = await import('../src/cesium-world.js?scheduler-test');
     world.panoramaLeanStreaming = true;
     const demo = makeTileset();
     world._configurePanoramaTileset(demo);
+    if (demo.enableCollision !== false) {
+        throw new Error('hidden camera must skip automatic terrain height queries');
+    }
     if (demo.loadSiblings || demo.preloadWhenHidden || demo.preloadFlightDestinations
         || demo.immediatelyLoadDesiredLevelOfDetail || demo.preferLeaves
         || demo.skipLevelOfDetail !== false) {
