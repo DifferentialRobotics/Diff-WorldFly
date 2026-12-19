@@ -77,7 +77,7 @@ Landmark showcase recordings
 -------------------------------------------------------------------------
 Documentation assets
   Simulator screenshots and demo recordings were produced by this project.
-  The current README and architecture guide display the project-provided raster
+  The architecture guide links to the historical raster
   overview at
   docs/assets/architecture/fastlab-world-fly-closed-loop-architecture-20260818.jpg.
   It combines project simulator crops with diagram icons and illustrative

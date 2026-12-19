@@ -45,7 +45,7 @@
   "model_checkpoints": {
     "da360": {
       "name": "DA360_large.pth",
-      "default_host_path": "third_party/DA360/checkpoints/DA360_large.pth"
+      "default_host_path": "models/da360/DA360_large.pth"
     },
     "yopo": {
       "name": "epoch30.pth",

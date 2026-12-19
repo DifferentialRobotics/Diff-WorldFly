@@ -7,6 +7,9 @@ python_bin="${WORLDFLY_PYTHON:-$root/.venv/bin/python}"
 [[ -x "$python_bin" ]] || { echo 'Set up .venv first or set WORLDFLY_PYTHON.' >&2; exit 1; }
 export DA360_ROOT="$root/third_party/DA360" YOPO_ROOT="$root/third_party"
 export DA360_MODEL_PATH="${DA360_MODEL_PATH_HOST:-$root/models/da360/DA360_large.pth}"
+if [[ -z "${DA360_MODEL_PATH_HOST:-}" && ! -s "$DA360_MODEL_PATH" ]]; then
+    DA360_MODEL_PATH="$DA360_ROOT/checkpoints/DA360_large.pth"
+fi
 export YOPO_MODEL_PATH="${YOPO_MODEL_PATH_HOST:-$root/models/yopo/d70_h30_epoch30/epoch30.pth}"
 export DA360_DEPTH_CALIB_PATH="${DA360_DEPTH_CALIB_PATH_HOST:-$root/config/calibration/da360-v1/depth_calibration.json}"
 export DA360_DEPTH_MODE=da360-metric DA360_INPUT_SCALE=0.46 DA360_RESAMPLE=bicubic

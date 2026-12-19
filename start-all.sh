@@ -14,6 +14,9 @@ API_CONTAINER="${MINDCLOUD_API_CONTAINER:-mindcloud-da360-yopo}"
 LEGACY_WEB_CONTAINER="google-tiles-flight"
 API_IMAGE="${MINDCLOUD_API_IMAGE:-mindcloud-da360-yopo:latest}"
 DA360_MODEL="${DA360_MODEL_PATH_HOST:-$SCRIPT_DIR/third_party/DA360/checkpoints/DA360_large.pth}"
+if [[ -z "${DA360_MODEL_PATH_HOST:-}" && ! -s "$DA360_MODEL" ]]; then
+    DA360_MODEL="$SCRIPT_DIR/models/da360/DA360_large.pth"
+fi
 DEFAULT_YOPO_STRATEGY="d70_h30_epoch30"
 YOPO_STRATEGY="${MINDCLOUD_YOPO_STRATEGY:-$DEFAULT_YOPO_STRATEGY}"
 if [[ -n "${MINDCLOUD_YOPO_STRATEGY:-}" ]]; then
