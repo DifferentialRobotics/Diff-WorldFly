@@ -101,7 +101,7 @@ flowchart LR
 
 ## 默认 YOPO 策略与规划契约
 
-`start-all.sh` 当前默认 `MINDCLOUD_YOPO_STRATEGY=d70_h30_epoch30`。只有显式设置 `MINDCLOUD_YOPO_STRATEGY=baseline` 才切换到 epoch10 基线。
+`start-all.sh` 当前默认 `WORLDFLY_YOPO_STRATEGY=d70_h30_epoch30`。只有显式设置 `WORLDFLY_YOPO_STRATEGY=baseline` 才切换到 epoch10 基线。
 
 | 参数 | `d70_h30_epoch30` 当前值 |
 |---|---:|
@@ -228,4 +228,4 @@ $$
 
 ## 历史版本架构图
 
-[JPG 原图](assets/architecture/fastlab-world-fly-closed-loop-architecture-20260818.jpg) · [技术细节 SVG](assets/architecture/fastlab-world-fly-system-architecture.svg) · [PDF](assets/architecture/fastlab-world-fly-system-architecture.pdf) · [HTML 预览](assets/architecture/fastlab-world-fly-system-architecture.html)
+[架构主图 PNG](assets/architecture/diff-worldfly-architecture.png) · [可编辑 SVG](assets/architecture/diff-worldfly-architecture.svg) · [技术细节 SVG](assets/architecture/diff-worldfly-system-architecture.svg) · [PDF](assets/architecture/diff-worldfly-system-architecture.pdf) · [HTML 预览](assets/architecture/diff-worldfly-system-architecture.html)

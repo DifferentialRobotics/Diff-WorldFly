@@ -15,11 +15,11 @@
 
 | 文件 | 角色 |
 |---|---|
-| docs/assets/architecture/fastlab-world-fly-system-architecture.svg | 规范源；含可检索文字、六节点拓扑和三块无损 crop |
-| docs/assets/architecture/fastlab-world-fly-system-architecture.png | 2× 发布位图 |
-| docs/assets/architecture/fastlab-world-fly-system-architecture.pdf | 单页发布 PDF |
-| docs/assets/architecture/fastlab-world-fly-system-architecture.html | 只引用规范 SVG 的白底浏览器/打印壳 |
-| docs/assets/architecture/fastlab-world-fly-system-architecture.QA.md | 本事实溯源与签核记录 |
+| docs/assets/architecture/diff-worldfly-system-architecture.svg | 规范源；含可检索文字、六节点拓扑和三块无损 crop |
+| docs/assets/architecture/diff-worldfly-system-architecture.png | 2× 发布位图 |
+| docs/assets/architecture/diff-worldfly-system-architecture.pdf | 单页发布 PDF |
+| docs/assets/architecture/diff-worldfly-system-architecture.html | 只引用规范 SVG 的白底浏览器/打印壳 |
+| docs/assets/architecture/diff-worldfly-system-architecture.QA.md | 本事实溯源与签核记录 |
 
 ### 1.1 明确的图外范围
 
@@ -121,10 +121,10 @@
 
 | 文件 | SHA-256 |
 |---|---|
-| fastlab-world-fly-system-architecture.svg | b735cbdb600a1dcf529b33035d800274afb85e2f95a837cff23fdb15686cd61e |
-| fastlab-world-fly-system-architecture.png | dbd5ec07eb4c21fd00a0ff0cd0ebfef724d7f35bd53933aa786c3992bfc2a893 |
-| fastlab-world-fly-system-architecture.pdf | 08db793b8a5d3b9805ad24b701a9c408caae93c262a27a8438437229aa7910d6 |
-| fastlab-world-fly-system-architecture.html | 76cb062143a3d64dfc9013a826443c7ffe69edb3c7a6e17fed004cac9b2ef121 |
+| diff-worldfly-system-architecture.svg | b735cbdb600a1dcf529b33035d800274afb85e2f95a837cff23fdb15686cd61e |
+| diff-worldfly-system-architecture.png | dbd5ec07eb4c21fd00a0ff0cd0ebfef724d7f35bd53933aa786c3992bfc2a893 |
+| diff-worldfly-system-architecture.pdf | 08db793b8a5d3b9805ad24b701a9c408caae93c262a27a8438437229aa7910d6 |
+| diff-worldfly-system-architecture.html | 76cb062143a3d64dfc9013a826443c7ffe69edb3c7a6e17fed004cac9b2ef121 |
 
 ### 5.2 结构与尺寸
 
@@ -148,8 +148,8 @@
       --hide-scrollbars \
       --window-size=3840,2160 \
       --force-device-scale-factor=1 \
-      --screenshot=/tmp/fastlab-world-fly-system-architecture.png \
-      "file://$ARCH_REPO/docs/assets/architecture/fastlab-world-fly-system-architecture.html"
+      --screenshot=/tmp/diff-worldfly-system-architecture.png \
+      "file://$ARCH_REPO/docs/assets/architecture/diff-worldfly-system-architecture.html"
 
     google-chrome \
       --headless=new \
@@ -157,8 +157,8 @@
       --disable-gpu \
       --allow-file-access-from-files \
       --no-pdf-header-footer \
-      --print-to-pdf=/tmp/fastlab-world-fly-system-architecture.pdf \
-      "file://$ARCH_REPO/docs/assets/architecture/fastlab-world-fly-system-architecture.html"
+      --print-to-pdf=/tmp/diff-worldfly-system-architecture.pdf \
+      "file://$ARCH_REPO/docs/assets/architecture/diff-worldfly-system-architecture.html"
 
 不同 Chrome 进程可能产生字形抗锯齿或 PDF 时间戳差异，因此发布哈希用于锁定本次交付，不承诺跨进程 byte-identical。重导验收以尺寸、白底、结构、文字、crop 和全图目视一致为准。
 
@@ -168,10 +168,10 @@
 
 ### 6.1 XML、画布、节点与图片数
 
-    xmllint --noout docs/assets/architecture/fastlab-world-fly-system-architecture.svg
+    xmllint --noout docs/assets/architecture/diff-worldfly-system-architecture.svg
     xmllint --xpath \
       'concat("root=", local-name(/*), " width=", /*/@width, " height=", /*/@height, " viewBox=", /*/@viewBox, " images=", count(//*[local-name()="image"]), " nodes=", count(//*[@aria-label]))' \
-      docs/assets/architecture/fastlab-world-fly-system-architecture.svg
+      docs/assets/architecture/diff-worldfly-system-architecture.svg
 
 预期：
 
@@ -184,7 +184,7 @@
     from PIL import Image
     import struct
 
-    path = Path("docs/assets/architecture/fastlab-world-fly-system-architecture.png")
+    path = Path("docs/assets/architecture/diff-worldfly-system-architecture.png")
     with Image.open(path) as image:
         assert image.size == (3840, 2160)
         assert image.mode == "RGB"
@@ -233,7 +233,7 @@
     import xml.etree.ElementTree as ET
 
     repo = Path(".").resolve()
-    svg = repo / "docs/assets/architecture/fastlab-world-fly-system-architecture.svg"
+    svg = repo / "docs/assets/architecture/diff-worldfly-system-architecture.svg"
     ns = {
         "svg": "http://www.w3.org/2000/svg",
         "xlink": "http://www.w3.org/1999/xlink",
@@ -273,7 +273,7 @@
     import subprocess
     import xml.etree.ElementTree as ET
 
-    base = Path("docs/assets/architecture/fastlab-world-fly-system-architecture")
+    base = Path("docs/assets/architecture/diff-worldfly-system-architecture")
     root = ET.parse(base.with_suffix(".svg")).getroot()
     visible = []
     embedded = []
@@ -339,7 +339,7 @@
 
 ### 6.5 PDF 单页
 
-    pdfinfo docs/assets/architecture/fastlab-world-fly-system-architecture.pdf
+    pdfinfo docs/assets/architecture/diff-worldfly-system-architecture.pdf
 
 必须同时满足：
 
@@ -388,11 +388,11 @@
                 if key in attrs:
                     check(self.owner, attrs[key])
 
-    html = base / "fastlab-world-fly-system-architecture.html"
+    html = base / "diff-worldfly-system-architecture.html"
     parser = Parser(html)
     parser.feed(html.read_text(encoding="utf-8"))
 
-    svg = base / "fastlab-world-fly-system-architecture.svg"
+    svg = base / "diff-worldfly-system-architecture.svg"
     root = ET.parse(svg).getroot()
     for element in root.iter():
         for key in (
@@ -414,7 +414,7 @@
     import re
     import xml.etree.ElementTree as ET
 
-    path = Path("docs/assets/architecture/fastlab-world-fly-system-architecture.svg")
+    path = Path("docs/assets/architecture/diff-worldfly-system-architecture.svg")
     root = ET.parse(path).getroot()
     text = re.sub(
         r"\s+",
@@ -496,10 +496,10 @@
 ### 6.8 发布哈希
 
     sha256sum \
-      docs/assets/architecture/fastlab-world-fly-system-architecture.svg \
-      docs/assets/architecture/fastlab-world-fly-system-architecture.png \
-      docs/assets/architecture/fastlab-world-fly-system-architecture.pdf \
-      docs/assets/architecture/fastlab-world-fly-system-architecture.html
+      docs/assets/architecture/diff-worldfly-system-architecture.svg \
+      docs/assets/architecture/diff-worldfly-system-architecture.png \
+      docs/assets/architecture/diff-worldfly-system-architecture.pdf \
+      docs/assets/architecture/diff-worldfly-system-architecture.html
 
 ### 6.9 Git whitespace
 
@@ -507,7 +507,7 @@ QA 文件当前是新增文件，因此同时运行仓库差异检查和新增�
 
     git diff --check
     git diff --no-index --check /dev/null \
-      docs/assets/architecture/fastlab-world-fly-system-architecture.QA.md \
+      docs/assets/architecture/diff-worldfly-system-architecture.QA.md \
       >/dev/null
 
 第二条命令因“文件不同”可返回状态 1；验收标准是 stderr/终端没有 trailing whitespace、space before tab 或 blank line at EOF 报告。

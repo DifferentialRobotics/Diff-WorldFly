@@ -35,15 +35,17 @@ def test_public_surfaces_use_diff_worldfly_brand():
 
 def test_public_assets_and_repository_links_use_new_slug():
     new_assets = (
-        "docs/assets/demo/fastlab-world-fly-demo-overview.gif",
-        "docs/assets/architecture/fastlab-world-fly-closed-loop-architecture-20260818.jpg",
-        "docs/assets/architecture/fastlab-world-fly-system-architecture.svg",
-        "docs/assets/architecture/fastlab-world-fly-system-architecture.png",
-        "docs/assets/architecture/fastlab-world-fly-system-architecture.pdf",
-        "docs/assets/architecture/fastlab-world-fly-system-architecture.html",
-        "docs/assets/architecture/fastlab-world-fly-system-architecture.QA.md",
+        "docs/assets/demo/diff-worldfly-demo-overview.gif",
+        "docs/assets/architecture/diff-worldfly-architecture.png",
+        "docs/assets/architecture/diff-worldfly-system-architecture.svg",
+        "docs/assets/architecture/diff-worldfly-system-architecture.png",
+        "docs/assets/architecture/diff-worldfly-system-architecture.pdf",
+        "docs/assets/architecture/diff-worldfly-system-architecture.html",
+        "docs/assets/architecture/diff-worldfly-system-architecture.QA.md",
     )
     old_assets = (
+        "docs/assets/demo/fastlab-world-fly-demo-overview.gif",
+        "docs/assets/architecture/fastlab-world-fly-closed-loop-architecture-20260818.jpg",
         "docs/assets/demo/mindcloud-demo-overview.gif",
         "docs/assets/architecture/mindcloud-system-architecture.svg",
         "docs/assets/architecture/mindcloud-system-architecture.png",
@@ -58,6 +60,7 @@ def test_public_assets_and_repository_links_use_new_slug():
     assert "github.com/cn-ryw/Fastlab_world_fly" in readme
     assert "docs/ARCHITECTURE.zh-CN.md" in readme
     assert "docs/SETUP.zh-CN.md" in readme
+    assert "docs/assets/demo/diff-worldfly-demo-overview.gif" in readme
     assert "fastlab-world-fly-" not in readme
     assert "github.com/superboySB/MindCloud_World_Fly" in readme
 
@@ -66,14 +69,14 @@ def test_public_assets_and_repository_links_use_new_slug():
     assert "github.com/cn-ryw/MindCloud_World_Fly" not in issue_config
 
     architecture_svg = read(
-        "docs/assets/architecture/fastlab-world-fly-system-architecture.svg"
+        "docs/assets/architecture/diff-worldfly-system-architecture.svg"
     )
-    assert 'xmlns="urn:fastlab-world-fly:architecture-diagram:1"' in architecture_svg
+    assert 'xmlns="urn:diff-worldfly:architecture-diagram:1"' in architecture_svg
     assert "mindcloud.example" not in architecture_svg
 
     architecture_guide = read("docs/ARCHITECTURE.zh-CN.md")
     assert (
-        "assets/architecture/fastlab-world-fly-closed-loop-architecture-20260818.jpg"
+        "assets/architecture/diff-worldfly-architecture.png"
         in architecture_guide
     )
 

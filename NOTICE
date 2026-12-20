@@ -77,20 +77,16 @@ Landmark showcase recordings
 -------------------------------------------------------------------------
 Documentation assets
   Simulator screenshots and demo recordings were produced by this project.
-  The architecture guide links to the historical raster
-  overview at
-  docs/assets/architecture/fastlab-world-fly-closed-loop-architecture-20260818.jpg.
-  It combines project simulator crops with diagram icons and illustrative
-  device imagery. Any
-  third-party marks or illustrative elements remain subject to their respective
-  rights and are not relicensed under this project's Apache License 2.0.
-
-  The retained editable technical-detail architecture set uses direct image
-  crops from project simulator screenshots (docs/assets/demo/poster-easy.jpg
-  and asset/display/20260703-005006.jpg) inside a source-code-driven native SVG.
-  Its remaining geometry, labels, data, formulas, and arrows are authored as
-  native SVG vector elements; the HTML file is a white preview wrapper. No
-  generative image elements are used in that retained SVG set.
+  The overview architecture diagrams (docs/assets/architecture/diff-worldfly-architecture.svg
+  and diff-worldfly-architecture-en.svg) and the retained technical-detail
+  architecture set (docs/assets/architecture/diff-worldfly-system-architecture.svg)
+  combine direct image crops from project simulator screenshots
+  (docs/assets/demo/poster-landmark-paris-eiffel-tower-g-waypoint-01-20260818.jpg,
+  docs/assets/demo/poster-landmark-new-york-wtc-g-waypoint-01-20260818.jpg,
+  docs/assets/demo/poster-easy.jpg, and asset/display/20260703-005006.jpg)
+  with native SVG vector elements. Any third-party marks or illustrative
+  elements remain subject to their respective rights and are not relicensed
+  under this project's Apache License 2.0.
 
 -------------------------------------------------------------------------
 JSZip
