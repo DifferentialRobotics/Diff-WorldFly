@@ -146,6 +146,8 @@ logger.record(drone, 0, 20, 0, schedule);
 logger.stop(false);
 
 const log = JSON.parse(await downloadedBlob.text());
+assert.equal(log.endDistanceM, 31.62);
+assert.equal(log.endSpeedMps, 0);
 assert.equal(log.perf.uniquePlanningFrames, 1, 'duplicate applies for one frame count once');
 assert.equal(log.perf.planningIgnoredFrames, 1);
 assert.equal(log.perf.planningRejectedFrames, 1);
@@ -241,6 +243,20 @@ for (const secret of [
 assert.equal(loggedUrl.searchParams.has('da360Url'), false);
 assert.equal(loggedUrl.searchParams.has('unreviewedField'), false);
 
+const sessionLogger = new FlightLogger();
+sessionLogger.start({ x: 0, y: 20, z: 0 }, 20, { collisionSequence: 3 });
+for (const sequence of [3, 4, 4]) {
+    sessionLogger.record({ ...drone, lastCollisionEvent: { sequence } }, 0, 20, 0, schedule);
+}
+assert.deepEqual(sessionLogger._collisionEvents.map(event => event.sequence), [4]);
+
+sessionLogger.record({ ...drone, x: 3, y: 24, vy: 4, vz: -3 }, 0, 20, 0, schedule);
+sessionLogger.stop(true);
+const overshoot = JSON.parse(await downloadedBlob.text());
+assert.equal(overshoot.arrived, true);
+assert.equal(overshoot.endDistanceM, 5);
+assert.equal(overshoot.endSpeedMps, 5);
+
 const missingDiagnosticsLogger = new FlightLogger();
 missingDiagnosticsLogger.start({ x: 0, y: 0, z: 0 }, 0);
 missingDiagnosticsLogger.record({
@@ -308,6 +324,8 @@ const invalidAllowlistLogger = new FlightLogger();
 invalidAllowlistLogger.start({ x: 0, y: 0, z: 0 }, 0);
 invalidAllowlistLogger.stop(false);
 const invalidAllowlistLog = JSON.parse(await downloadedBlob.text());
+assert.equal(invalidAllowlistLog.endDistanceM, null);
+assert.equal(invalidAllowlistLog.endSpeedMps, null);
 const invalidAllowlistUrl = new URL(invalidAllowlistLog.resolvedUrl);
 assert.equal(invalidAllowlistUrl.searchParams.has('pano-profile'), false);
 assert.equal(invalidAllowlistUrl.searchParams.has('panoProfile'), false);

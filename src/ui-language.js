@@ -13,7 +13,12 @@ const zh = {
     'Search at top right or pan the map': '在右上角搜索地点，或拖动地图',
     '+ click to place ·': '+ 单击选点 ·', 'Adjust ·': '微调 ·', Confirm: '确认',
     'Start altitude (m)': '起飞高度（米）',
-    'Height above the ellipsoid. Choose a point above rooftops.': '高度相对椭球面，请设置在建筑物上方。',
+    'Height above ground or rooftop': '距地面或屋顶的高度',
+    'Absolute height above ellipsoid': '椭球绝对高度',
+    'Advanced': '高级设置',
+    'Surface unavailable. Retry or choose another point.': '尚未获取地表高度，请重试或重新选点。',
+    'Cannot verify clearance. Retry or choose another point.': '无法确认起飞净空，请重试或重新选点。',
+    'Panorama preview': '全景预览',
     'Preparing the flight scene': '正在准备飞行场景',
     'Starting Google 3D Tiles world...': '正在连接 Google 三维地图…',
     'Loading Google Photorealistic 3D Tiles...': '正在加载 Google 实景三维地图…',
@@ -99,7 +104,8 @@ const zh = {
 export function t(text) {
     if (globalThis.document?.documentElement?.lang !== 'zh-CN') return text;
     if (Object.hasOwn(zh, text)) return zh[text];
-    return text.replace(/^HID Connected: /, 'HID 已连接：')
+    return text.replace(/^Insufficient clearance\. Minimum height \(m\) /, '净空不足，建议最低高度（米） ')
+        .replace(/^HID Connected: /, 'HID 已连接：')
         .replace(/^Gamepad: /, '手柄：').replace(/^Btn (\d+)$/, '按钮 $1')
         .replace(/^Axis (\d+)$/, '轴 $1').replace(/^lon (.+) \| lat (.+) \| alt (.+)$/, '经度 $1 | 纬度 $2 | 高度 $3')
         .replace(/^RGB (READY|CAPTURING|LOADING) /, (_, state) =>

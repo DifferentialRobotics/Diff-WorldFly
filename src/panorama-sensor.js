@@ -390,6 +390,32 @@ function normalizePlanningDiagnostics(payload) {
     });
 }
 
+// Small control packets should be consumed in one browser callback. A second
+// trip through the renderer task queue for response.json() can cost a full frame.
+function postFlightPacket(url, headers, body, signal, onHeaders) {
+    return new Promise((resolve, reject) => {
+        if (signal.aborted) return reject(abortErrorFromSignal(signal));
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', url, true);
+        xhr.responseType = 'json';
+        for (const [name, value] of Object.entries(headers)) xhr.setRequestHeader(name, value);
+        xhr.onreadystatechange = () => {
+            if (xhr.readyState === 2) onHeaders(performance.now());
+        };
+        const abort = () => xhr.abort();
+        xhr.onabort = () => reject(abortErrorFromSignal(signal));
+        xhr.onerror = () => reject(new Error('Flight request failed'));
+        xhr.onload = () => {
+            if (xhr.status < 200 || xhr.status >= 300) return reject(new Error(`HTTP ${xhr.status}`));
+            if (!xhr.response) return reject(new Error('Invalid flight response'));
+            resolve({ payload: xhr.response, bytes: finiteNumberOrNull(xhr.getResponseHeader('Content-Length')) });
+        };
+        xhr.onloadend = () => signal.removeEventListener('abort', abort);
+        xhr.send(body);
+        signal.addEventListener('abort', abort, { once: true });
+    });
+}
+
 function responseContentLength(response) {
     const headerValue = response?.headers?.get?.('Content-Length');
     const headerLength = Number(headerValue);
@@ -847,13 +873,11 @@ export class PanoramaSensor {
             // Calibration remains fail-closed and live flight remains the
             // separate zero-wait capture-anyway path.
             continueOnTileTimeout: preload,
-            // Six synchronous Cesium renders blocked Chrome's main/physics
-            // loop for a complete panorama. Keep JPEG/inference pipelined,
-            // but yield after two faces so the flight view can present frames.
-            facesPerSlice: demoPerformance.facesPerSlice(
-                IS_CHROMIUM,
-                PANORAMA_FACES_PER_SLICE,
-            ),
+            // Live planning gets one six-face pass per free request slot. Yielding
+            // to an animation frame between faces can consume the apply budget.
+            facesPerSlice: !preload && !calibration && this._compactPlanningCapture()
+                ? 6
+                : demoPerformance.facesPerSlice(IS_CHROMIUM, PANORAMA_FACES_PER_SLICE),
             timeoutMs: preload
                 ? (demoPerformance.config.profile === 'demo30'
                     ? Math.min(PANORAMA_PRELOAD_TIMEOUT_MS, demoPerformance.config.preloadTimeoutMs)
@@ -1058,6 +1082,11 @@ export class PanoramaSensor {
         return true;
     }
 
+    _compactPlanningCapture() {
+        return this._captureProfile === 'flight' && demoPerformance.config.profile === 'demo30'
+            && !!this._yopoGoal;
+    }
+
     update(world, transform, now = performance.now()) {
         if (!this.panel || !this.rgbCanvas || !world || !transform) return;
         this._applyVisibility();
@@ -1081,7 +1110,9 @@ export class PanoramaSensor {
         // produced its frozen RGB. Do not begin the next six-face capture until
         // anchors and raw output have both been bound to that frame.
         if (this._calibrationCapturePending) return;
-        const captureIntervalMs = demoPerformance.captureIntervalMs(
+        // Never spend a planning frame's age budget waiting behind an older request.
+        if (this._compactPlanningCapture() && (this._depthGate || this.depthPending)) return;
+        const captureIntervalMs = this._planningPaused ? 200 : demoPerformance.captureIntervalMs(
             this._desiredDepthMode(),
             this._nextPlanningState || this._yopoPose,
             CAPTURE_INTERVAL_MS,
@@ -1096,13 +1127,13 @@ export class PanoramaSensor {
     }
 
     _shouldRun() {
-        const cleanMode = document.getElementById('clean-mode-toggle')?.checked ? true : false;
-        return this.active && this._enabledByUi() && !cleanMode;
+        return this.active && (this._enabledByUi() || !!this._yopoGoal);
     }
 
     _applyVisibility() {
         if (!this.panel) return;
-        this.panel.classList.toggle('visible', this._shouldRun());
+        const clean = document.getElementById('clean-mode-toggle')?.checked;
+        this.panel.classList.toggle('visible', this.active && this._enabledByUi() && !clean);
     }
 
     _drawPlaceholder(canvas, label) {
@@ -1306,13 +1337,13 @@ export class PanoramaSensor {
     }
 
     _desiredDepthMode() {
-        return this._yopoGoal ? 'planning' : 'preview';
+        // The committed Poly5 owns motion. Keep the radar live via DA360 only.
+        return this._yopoGoal && !this._planningPaused ? 'planning' : 'preview';
     }
 
     _shouldRequestDepth(now = performance.now()) {
         if (!this.hasRgb) return false;
         if (this._depthGate || this.depthPending) return false;
-        if (this._planningPaused && this._yopoGoal) return false;
         if (this._rgbFrameId <= this._lastRequestedFrameId) return false;
         if (this._rgbFrameId < this._minimumRequestFrameId) return false;
         if (this._yopoGoal && !this._yopoPose) {
@@ -1640,7 +1671,6 @@ export class PanoramaSensor {
     _queueLatestDepthRequest(now = performance.now()) {
         if (!this.hasRgb) return;
         if (this._depthGate || this.depthPending) return;
-        if (this._planningPaused && this._yopoGoal) return;
         if (this._rgbFrameId <= this._lastRequestedFrameId) return;
         if (this._rgbFrameId < this._minimumRequestFrameId) return;
         if (this._yopoGoal && !this._yopoPose) return;
@@ -1894,9 +1924,11 @@ export class PanoramaSensor {
             const drawStartedAt = performance.now();
             ctx.drawImage(decoded, 0, 0, this.depthCanvas.width, this.depthCanvas.height);
             if (timings) timings.depthDrawMs = performance.now() - drawStartedAt;
-            // Canvas pixels and their numerical polar projection share the same
-            // latest/session gate and become visible in one synchronous commit.
-            if (commitPolarFrame) this._depthPolarFrame = polarFrame;
+            // A delayed preview must never rewind a newer numerical scan.
+            if (commitPolarFrame && (!this._depthPolarFrame
+                || request.requestId >= this._depthPolarFrame.requestId)) {
+                this._depthPolarFrame = polarFrame;
+            }
             this._lastRenderedRequestId = request.requestId;
             this.hasDepth = true;
             return true;
@@ -1911,14 +1943,6 @@ export class PanoramaSensor {
         if (this._depthGate) return;
         if (!canvas) return;
         const mode = this._desiredDepthMode();
-        if (mode === 'planning' && this._planningPaused) {
-            this._setDepthState(
-                'planning',
-                `paused:${this._planningPauseReason || 'controller-owned-motion'}`,
-                { outcome: 'ignored' },
-            );
-            return false;
-        }
         if (mode === 'planning' && !this._yopoPose) {
             this._setDepthState('planning', 'awaiting-pose');
             return;
@@ -1929,6 +1953,12 @@ export class PanoramaSensor {
             this._setDepthState(mode, 'awaiting-complete-rgb-frame');
             return false;
         }
+        // Chrome can defer toBlob for over a second while rendering. The bundled
+        // loopback /depth endpoint accepts the same raw pixels as /plan_full.
+        const localPreview = this._captureProfile === 'flight'
+            && demoPerformance.config.profile === 'demo30'
+            && /^http:\/\/(127\.0\.0\.1|localhost):5688\/depth$/.test(this.endpoint)
+            && typeof XMLHttpRequest !== 'undefined';
         const gateAcquiredAt = performance.now();
         this._cancelDepthCatchup();
         this._lastDepthRequestStartedAt = gateAcquiredAt;
@@ -1977,7 +2007,7 @@ export class PanoramaSensor {
             parsedEndstate: null,
             planningDiagnosticsSchemaVersionObserved: null,
             planningMetadata: null,
-            uploadEncoding: mode === 'planning' ? 'rgba8' : 'jpeg',
+            uploadEncoding: mode === 'planning' || localPreview ? 'rgba8' : 'jpeg',
         };
         this._depthReqStart = request.gateAcquiredAt;
         this._lastRequestedFrameId = request.frameId;
@@ -2034,7 +2064,7 @@ export class PanoramaSensor {
                 }
             }
 
-            let url, body, headers;
+            let url;
             const projectionHeader = JSON.stringify(frame.projectionConfig);
             if (request.mode === 'planning') {
                 // 一次调用：DA360 → YOPO → 返回 endstate + depth_image
@@ -2057,25 +2087,21 @@ export class PanoramaSensor {
                     // is fetched later from the exact cached planning depth on
                     // an independent latest-only worker.
                     include_preview: '0',
+                    include_scan: '1',
                     prepare_preview: request.previewRequested ? '1' : '0',
                 }).toString();
                 url = `${getYopoEndpoint()}?${qs}`;  // /yopo/plan_full
-                headers = {
-                    'Content-Type': blob.type || 'image/jpeg',
-                    'X-Projection-Config': projectionHeader,
-                };
-                if (request.uploadEncoding === 'rgba8') {
-                    headers['X-Image-Width'] = String(frame.projectionConfig.rgbWidth);
-                    headers['X-Image-Height'] = String(frame.projectionConfig.rgbHeight);
-                }
-                body = blob;
             } else {
-                url = this.endpoint;  // /depth
-                headers = {
-                    'Content-Type': blob.type || 'image/jpeg',
-                    'X-Projection-Config': projectionHeader,
-                };
-                body = blob;
+                url = this.endpoint;
+            }
+            const body = blob;
+            const headers = {
+                'Content-Type': blob.type || 'image/jpeg',
+                'X-Projection-Config': projectionHeader,
+            };
+            if (request.uploadEncoding === 'rgba8') {
+                headers['X-Image-Width'] = String(frame.projectionConfig.rgbWidth);
+                headers['X-Image-Height'] = String(frame.projectionConfig.rgbHeight);
             }
 
             const fetchStartedAt = performance.now();
@@ -2089,24 +2115,28 @@ export class PanoramaSensor {
                 this._markStale(request, 'planning-frame-too-old');
                 return false;
             }
-            const response = await awaitWithAbort(fetch(url, {
-                method: 'POST',
-                headers,
-                body,
-                signal: request.controller.signal,
-            }), request.controller.signal);
-            const responseHeadersAt = performance.now();
-            request.responseHeadersAtMs = responseHeadersAt;
-            request.ageAtResponseHeadersMs = responseHeadersAt - frame.capturedAt;
-            if (!response.ok) throw new Error(`HTTP ${response.status}`);
-            const payload = await awaitWithAbort(
-                response.json(),
-                request.controller.signal,
-            );
+            const signal = request.controller.signal;
+            const noteHeaders = at => {
+                request.responseHeadersAtMs = at;
+                request.ageAtResponseHeadersMs = at - frame.capturedAt;
+            };
+            let payload;
+            if ((request.mode === 'planning' || localPreview) && typeof XMLHttpRequest !== 'undefined') {
+                const packet = await postFlightPacket(url, headers, body, signal, noteHeaders);
+                payload = packet.payload;
+                request.responseBytes = packet.bytes;
+            } else {
+                const response = await awaitWithAbort(fetch(url, {
+                    method: 'POST', headers, body, signal,
+                }), signal);
+                noteHeaders(performance.now());
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                payload = await awaitWithAbort(response.json(), signal);
+                request.responseBytes = responseContentLength(response);
+            }
             const payloadParsedAt = performance.now();
             request.payloadParsedAtMs = payloadParsedAt;
             request.ageAtJsonParsedMs = payloadParsedAt - frame.capturedAt;
-            request.responseBytes = responseContentLength(response);
             request.serverMs = finiteNumberOrNull(payload.latency_ms);
             request.da360Ms = finiteNumberOrNull(
                 payload.timings_ms?.da360_ms ?? payload.timings_ms?.infer_ms
@@ -2477,8 +2507,8 @@ export class PanoramaSensor {
                     + `project=${Math.round(frameContext.captureTimings?.project || 0)}ms `
                     + `jpeg=${Math.round(materialized.jpegMs || tB - tA)}ms `
                     + `format=${request.uploadEncoding} `
-                    + `headers=${Math.round(responseHeadersAt - fetchStartedAt)}ms `
-                    + `body=${Math.round(payloadParsedAt - responseHeadersAt)}ms `
+                    + `headers=${Math.round(request.responseHeadersAtMs - fetchStartedAt)}ms `
+                    + `body=${Math.round(payloadParsedAt - request.responseHeadersAtMs)}ms `
                     + `bytes=${request.responseBytes ?? '-'} `
                     + `gate=${Math.round(request.gateWaitMs ?? completedAt - request.gateAcquiredAt)}ms `
                     + `da360=${Math.round(payload.timings_ms?.da360_ms ?? payload.timings_ms?.infer_ms ?? 0)}ms `
@@ -2493,6 +2523,15 @@ export class PanoramaSensor {
             };
 
             if (request.mode === 'planning') {
+                // Publish numerical ranges without waiting for the much slower JPEG preview.
+                if (!previewIncluded && payload.polar_scan && this._isRequestSessionCurrent(request)) {
+                    try {
+                        const scan = makePolarFrame();
+                        if (scan) this._depthPolarFrame = scan;
+                    } catch (error) {
+                        console.warn('[radar] Invalid planning scan', error.message);
+                    }
+                }
                 // The compact trajectory response is the control product.  Set
                 // state and release the single-request gate before any base64
                 // decode or canvas draw belonging only to the operator preview.
@@ -2755,6 +2794,7 @@ export class PanoramaSensor {
         this._planningPauseReason = nextReason;
         this._cancelDepthCatchup();
         if (nextPaused) {
+            this._minimumRequestFrameId = this._rgbFrameId + 1;
             this._forceNextDepthRequest = false;
             this._setDepthState('planning', `paused:${nextReason}`, { outcome: 'ignored' });
         } else if (wasPaused && this._navigationMode === 'active' && this._yopoGoal) {

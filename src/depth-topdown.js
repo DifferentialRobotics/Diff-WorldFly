@@ -104,6 +104,18 @@ export function polarScanCanvasPoints(scan, captureYawDeg, cx, cy, plotRadius, o
     });
 }
 
+// The display can briefly fade out the last motion-compensated metric scan.
+// This grace period never authorizes a click or a planner input.
+export function radarSample(frame, now) {
+    const age = now - frame?.capturedAt;
+    const fresh = !!frame?.scan && age >= 0 && age <= 250;
+    if (fresh) return { scan: frame.scan, fresh, opacity: 1 };
+    if (age > 250 && age < 650 && frame?.scan?.metric && frame.capturePosition) {
+        return { scan: frame.scan, fresh, opacity: (650 - age) / 400 };
+    }
+    return { scan: null, fresh: false, opacity: 0 };
+}
+
 export function depthTopdownLabels(scan) {
     const normalized = scan?.schemaVersion === 1 ? scan : normalizeDepthPolarScan(scan);
     if (!normalized) return Object.freeze({ mode: 'WAITING FOR DEPTH', range: 'R --' });
@@ -225,6 +237,7 @@ export function drawDepthTopdown(ctx, canvas, scan, {
     originOffset = null,
     goalOffset = null,
     mapBearingDeg = 0,
+    scanOpacity = 1,
     waitingText = 'WAITING FOR 360 DEPTH',
     testText = 'TEST',
 } = {}) {
@@ -280,6 +293,8 @@ export function drawDepthTopdown(ctx, canvas, scan, {
             radius,
             originOffset,
         );
+        ctx.save();
+        ctx.globalAlpha = scanOpacity;
         for (let index = 0; index < points.length; index++) {
             const nextIndex = (index + 1) % points.length;
             const point = points[index];
@@ -304,6 +319,7 @@ export function drawDepthTopdown(ctx, canvas, scan, {
             ctx.stroke();
         }
 
+        ctx.restore();
         if (goalOffset) {
             const east = finiteNumber(goalOffset.east);
             const north = finiteNumber(goalOffset.north);

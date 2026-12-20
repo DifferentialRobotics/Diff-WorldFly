@@ -592,11 +592,15 @@ class BackendContractTests(unittest.TestCase):
                 "frame_id=f10", "frame_id=f11"
             ).replace("prepare_preview=1", "prepare_preview=0")
             next_response = clients["combined"].post(
-                f"/yopo/plan_full?{next_query}",
+                f"/yopo/plan_full?{next_query}&include_scan=1",
                 data=jpeg_bytes(),
                 content_type="image/jpeg",
             )
             self.assertEqual(next_response.status_code, 200)
+            compact = next_response.get_json()
+            self.assertEqual(compact["polar_scan"]["depth_mode"], "da360-metric")
+            self.assertNotIn("depth_image", compact)
+            self.assertEqual(compact["endstate"], payload["endstate"])
             self.assertEqual(combined_server._depth_cache["frame_id"], "f11")
 
             preview = clients["combined"].get(

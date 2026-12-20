@@ -924,6 +924,17 @@ function readySo3Drone(endpoint = SO3_ENDPOINT, duration = 1.125) {
     assert(finiteDroneState(drone), 'SO3 expiration hold remains finite');
 }
 
+// An expired segment at cruise speed must brake without chasing its old endpoint.
+{
+    const drone = readySo3Drone([0, 0, 0, 2, 0, 0, 0, 0, 0], 0.05);
+    runSteps(drone, 0.05, input());
+    drone.vx = 12;
+    let minVx = Infinity;
+    runSteps(drone, 4, input(), null, state => { minVx = Math.min(minVx, state.vx); });
+    assert(minVx > -0.5, `expired segment rolled back at ${minVx} m/s`);
+    assert(Math.abs(drone.vx) < 0.2, 'expired segment must settle into a stationary hold');
+}
+
 // Terminal eligibility is based on the authorized endpoint, but the terminal
 // transition must use the physical state after the complete suffix. This
 // constant-velocity segment enters the 4 m sphere only during sample 10/10;

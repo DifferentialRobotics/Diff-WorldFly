@@ -237,9 +237,7 @@ export class FlightLogger {
         this._yopoTrackerCount = 0;  // 帧数：有活跃 YOPO 轨迹
         this._perceptionMetrics = [];
         this._collisionEvents = [];
-        if (!Number.isSafeInteger(this._lastCollisionSequence)) {
-            this._lastCollisionSequence = 0;
-        }
+        this._lastCollisionSequence = 0;
         this._planningApplyTimes = [];
         this._appliedPlanningFrames = new Set();
         this._dropReasons = {};
@@ -259,6 +257,7 @@ export class FlightLogger {
         this._startedAtIso = new Date().toISOString();
         this._goal = { x: goal.x, y: goal.y, z: goal.z };
         this._spawnAlt = spawnAltitude;
+        this._lastCollisionSequence = navigation?.collisionSequence ?? 0;
         this._depthCount = 0;
         this._depthLatencies = [];
         this._yopoCount = 0;
@@ -536,6 +535,15 @@ export class FlightLogger {
             console.warn('[FlightLog] performance snapshot unavailable', error);
         }
 
+        // Measure the recorded endpoint separately from the radius-entry event.
+        const end = this._frames.at(-1);
+        const goal = end?.activeGoal ?? this._goal;
+        const endDistanceM = end && [end.x, end.y, end.z, goal.x, goal.y, goal.z].every(Number.isFinite)
+            ? roundedFinite(Math.hypot(end.x - goal.x, end.y - goal.y, end.z - goal.z), 2)
+            : null;
+        const endSpeedMps = end && [end.vx, end.vy, end.vz].every(Number.isFinite)
+            ? roundedFinite(Math.hypot(end.vx, end.vy, end.vz), 2)
+            : null;
         const log = {
             schemaVersion: 2,
             startTime: this._startedAtIso,
@@ -557,6 +565,8 @@ export class FlightLogger {
             frameCount: this._frames.length,
             duration_s: Math.round(duration * 100) / 100,
             arrived,
+            endDistanceM,
+            endSpeedMps,
             perf: {
                 depthPreviewHz: Math.round(this._depthCount / duration * 10) / 10,
                 depthPreviewCount: this._depthCount,

@@ -648,6 +648,8 @@
             border: 1px solid #4b6bff; border-radius: 4px; padding: 5px 6px;
             font-family: 'Courier New', monospace; font-size: 12px;
         }
+        #spawn-altitude-panel summary { cursor: pointer; margin-top: 8px; }
+        #spawn-error { color: #ffcc85; line-height: 1.5; }
         #spawn-altitude-hint {
             margin-top: 8px; color: #9fb5ff; line-height: 1.35;
         }
@@ -784,10 +786,15 @@
             <div id="spawn-altitude-panel">
                 <div class="spawn-altitude-title">Start altitude (m)</div>
                 <div class="spawn-altitude-row">
-                    <input type="range" id="spawn-altitude-range" min="0" max="1000" step="1" value="100" aria-label="Spawn altitude in metres">
-                    <input type="number" id="spawn-altitude-input" min="0" max="20000" step="1" value="100" aria-label="Spawn altitude in metres">
+                    <input type="range" id="spawn-altitude-range" min="0" max="1000" step="1" value="30" aria-label="Spawn altitude in metres">
+                    <input type="number" id="spawn-altitude-input" min="0" max="20000" step="1" value="30" aria-label="Spawn altitude in metres">
                 </div>
-                <div id="spawn-altitude-hint">Height above the ellipsoid. Choose a point above rooftops.</div>
+                <div id="spawn-altitude-hint">Height above ground or rooftop</div>
+                <details>
+                    <summary>Advanced</summary>
+                    <label><input type="checkbox" id="spawn-absolute"> Absolute height above ellipsoid</label>
+                </details>
+                <div id="spawn-error" role="alert"></div>
             </div>
 	    </div>
 
@@ -924,7 +931,7 @@
             </div>
         </div>
         <div class="setting-row">
-            <label for="panorama-toggle">Nose 360 Panorama Sensor</label>
+            <label for="panorama-toggle">Panorama preview</label>
             <div class="controls">
                 <input type="checkbox" id="panorama-toggle" checked>
             </div>

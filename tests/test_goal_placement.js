@@ -199,7 +199,7 @@ assert.equal((setup.match(/tryBeginFixedGoal\(/g) || []).length, 2,
     'scene and minimap handlers both use the shared helper');
 const sceneHandler = setup.slice(
     setup.indexOf('const onMouseDown ='),
-    setup.indexOf('// Track G key state'),
+    setup.indexOf("canvas.addEventListener('pointerdown'"),
 );
 assert.match(sceneHandler, /scene\.pickPosition\(clickPos\)/,
     'scene handler still picks visible roofs, facades, and terrain');
@@ -217,5 +217,16 @@ assert.doesNotMatch(radarHandler, /beginNavigationSession\(/,
     'minimap handler cannot bypass final-goal validation');
 assert.doesNotMatch(radarHandler, /_goalGdown|placementKeysDown\.has\('KeyG'\)/,
     'minimap left-click remains independent of the G key');
+
+{
+    const { world } = makeWorld(207.2);
+    assert.equal(world.resolveSpawnAltitude(30, true, 0.6).y, 237.2);
+    assert.equal(world.resolveSpawnAltitude(100, false, 0.6).reason, 'goal-inside-surface');
+    assert.equal(world.resolveSpawnAltitude(300, false, 0.6).y, 300);
+    assert.equal(world.resolveSpawnAltitude(0, true, 0.6).valid, false);
+    assert.equal(makeWorld(null).world.resolveSpawnAltitude(30, true, 0.6).valid, false);
+    assert.equal(makeWorld(10, () => ({ completed: true, hit: { distance: 0.1 } }))
+        .world.resolveSpawnAltitude(30, true, 0.6).valid, false);
+}
 
 console.log('goal placement tests passed');

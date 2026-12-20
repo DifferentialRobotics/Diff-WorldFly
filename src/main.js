@@ -43,11 +43,12 @@ import {
     T8L_GOAL_DEADZONE,
 } from './t8l-rolling-goal.js?v=20260813-so3-goal-50m';
 import { FixedStepScheduler } from './fixed-step-scheduler.js?v=20260811';
-import { demoPerformance } from './demo-performance.js?v=20260814-path-collision-a2';
+import { demoPerformance } from './demo-performance.js?v=20260814-adaptive-a1';
 import {
     simYawToCompassBearingDeg,
     drawDepthTopdown,
     depthTopdownLabels,
+    radarSample,
     topdownClickToGoalOffset,
 } from './depth-topdown.js?v=20260811';
 
@@ -63,7 +64,8 @@ let flightLogger = null;
 let mode = 'loading'; // loading | placement | view-select | flight
 let cameraMode = 'first'; // first | third
 let spawnPoint = null;
-let spawnAltitudeMeters = 100;
+let spawnAltitudeMeters = 30;
+let relativeSpawn = true;
 let sceneLoaded = false;
 let loopStarted = false;
 let lastFrameTime = 0;
@@ -121,7 +123,6 @@ const PANORAMA_PRELOAD_REQUIRED = urlNumber(
 const VIEW_CHOICE_HINT_HTML = '<kbd>V</kbd> Switch view during flight · <kbd>Tab</kbd> Settings';
 const MAX_PLACEMENT_FRAME_DT = 0.05;
 const SETTINGS_READ_INTERVAL_MS = 100;
-const DEPTH_TOPDOWN_MAX_AGE_MS = 250;
 const RC_ROLLING_GOAL_INTERVAL_MS = 50;
 const FIXED_GOAL_CORRIDOR_HALF_WIDTH_METERS = 35;
 const FIXED_GOAL_CORRIDOR_SAMPLE_SPACING_METERS = 30;
@@ -174,6 +175,7 @@ function clampSpawnAltitude(value) {
 }
 
 function setSpawnAltitude(value, updateMarker = true) {
+    document.getElementById('spawn-error').textContent = '';
     spawnAltitudeMeters = clampSpawnAltitude(value);
     if (spawnPoint) {
         spawnPoint.y = spawnAltitudeMeters;
@@ -756,11 +758,11 @@ function setupFlightGoalClickHandler() {
     const Cesium = world.Cesium;
     const canvas = world.viewer.scene.canvas;
 
-    let _goalGdown = false;
+
     const onMouseDown = (e) => {
         if (mode !== 'flight' || !drone) return;
         if (drone.flightMode !== 'so3') return;
-        if (!_goalGdown) { console.log('[G+click] G not held, _goalGdown=' + _goalGdown); return; }
+        if (controller.isSettingsOpen() || !placementKeysDown.has('KeyG')) return;
         console.log('[G+click] picking...');
 
         e.stopPropagation();
@@ -788,35 +790,18 @@ function setupFlightGoalClickHandler() {
         tryBeginFixedGoal({ x: local.x, z: local.z });
     };
 
-    // Track G key state
-    const onGoalKeyDown = (e) => {
-        if (e.code === 'KeyG' && mode === 'flight' && drone && (drone.flightMode === 'so3')) {
-            _goalGdown = true;
-            console.log('[G key] DOWN');
-        }
-    };
-    const onGoalKeyUp = (e) => {
-        if (e.code === 'KeyG') { _goalGdown = false; console.log('[G key] UP'); }
-    };
-    const onGoalWindowBlur = () => { _goalGdown = false; };
-    window.addEventListener('keydown', onGoalKeyDown, true);
-    window.addEventListener('keyup', onGoalKeyUp, true);
-    window.addEventListener('blur', onGoalWindowBlur);
-
     canvas.addEventListener('pointerdown', onMouseDown, true);
 
     // Click on radar minimap also sets goal
     const radarCanvas = document.getElementById('radar-canvas');
     const onRadarMouseDown = (e) => {
+        if (controller.isSettingsOpen()) return;
         if (e.button !== 0) return;
         if (mode !== 'flight' || !drone || drone.flightMode !== 'so3') return;
         e.stopPropagation();
         e.preventDefault();
         const polarFrame = panoramaSensor?.getDepthPolarScan?.();
-        const scanAgeMs = polarFrame
-            ? Math.max(0, performance.now() - polarFrame.capturedAt)
-            : Infinity;
-        if (!polarFrame?.scan || scanAgeMs > DEPTH_TOPDOWN_MAX_AGE_MS) {
+        if (!radarSample(polarFrame, performance.now()).fresh) {
             console.warn('[depth top-down] waypoint click ignored: no fresh depth scan');
             return;
         }
@@ -870,9 +855,6 @@ function setupFlightGoalClickHandler() {
     flightGoalHandler = { destroy: () => {
         canvas.removeEventListener('pointerdown', onMouseDown, true);
         canvas.removeEventListener('wheel', onWheel, { capture: true });
-        window.removeEventListener('keydown', onGoalKeyDown, true);
-        window.removeEventListener('keyup', onGoalKeyUp, true);
-        window.removeEventListener('blur', onGoalWindowBlur);
         if (radarCanvas) radarCanvas.removeEventListener('mousedown', onRadarMouseDown);
     }};
 }
@@ -901,7 +883,8 @@ function beginNavigationSession(goal, navigationKind = 'fixed') {
     // 目标高度即 YOPO 的高度平面，服务端会把轨迹末端拉到该平面。
     const goalId = panoramaSensor.setYopoGoal(goal, navigationKind);
     const navigation = panoramaSensor.getDepthState();
-    flightLogger?.start(goal, spawnAltitudeMeters, {
+    flightLogger?.start(goal, spawnPoint.y, {
+        collisionSequence: drone.lastCollisionEvent?.sequence ?? 0,
         goalId,
         generation: navigation.generation,
         kind: navigationKind,
@@ -1013,6 +996,18 @@ async function enterPlacementMode(autoPick = false) {
 
 }
 
+async function rejectSpawn(result) {
+    await enterPlacementMode(false);
+    let message = 'Cannot verify clearance. Retry or choose another point.';
+    if (result.reason === 'surface-unresolved') {
+        message = 'Surface unavailable. Retry or choose another point.';
+    } else if (result.reason === 'goal-inside-surface') {
+        const min = Math.floor((relativeSpawn ? 0 : result.surfaceY) + result.requiredClearance) + 1;
+        message = 'Insufficient clearance. Minimum height (m) ' + min;
+    }
+    document.getElementById('spawn-error').textContent = message;
+}
+
 async function confirmSpawnAndFly() {
     if (!world || !spawnPoint || spawnConfirmInProgress) return;
     spawnConfirmInProgress = true;
@@ -1048,11 +1043,8 @@ async function confirmSpawnAndFly() {
         const coordsEl = document.getElementById('spawn-coords');
         if (coordsEl) coordsEl.style.display = 'none';
 
-        drone.setSpawnPoint(spawnPoint.x, spawnPoint.y, spawnPoint.z);
-        resetFlightControlClock();
-        drone.reset();
-        world.resetFlightPath?.({ x: drone.x, y: drone.y, z: drone.z });
-        controller.armed = true;
+        controller.armed = false;
+        document.getElementById('spawn-error').textContent = '';
         panoramaSensor?.reset();
 
         document.getElementById('planning-warning').hidden = true;
@@ -1118,6 +1110,13 @@ async function confirmSpawnAndFly() {
             rememberFlightStartWarning(`flight tile preload skipped: ${shortStatusMessage(msg)}`);
         }
 
+        const resolved = world.resolveSpawnAltitude(spawnAltitude, relativeSpawn, drone.collisionRadius);
+        if (!resolved.valid) return await rejectSpawn(resolved);
+        spawnPoint.y = resolved.y;
+        drone.setSpawnPoint(spawnPoint.x, spawnPoint.y, spawnPoint.z);
+        resetFlightControlClock();
+        world.resetFlightPath?.({ x: drone.x, y: drone.y, z: drone.z });
+
         // Run flight-view preload first to warm main tileset cache, then
         // panorama preload second — serialized because parallel streaming
         // from two independent Google tilesets competes for bandwidth and
@@ -1167,6 +1166,17 @@ async function confirmSpawnAndFly() {
 
 function startFlight(viewMode = 'first') {
     if (!world || !drone || !controller) return;
+    if (mode !== 'view-select') return;
+    // Re-sample after view preload and user selection, immediately before arming.
+    const finalCheck = world.resolveSpawnAltitude(spawnAltitudeMeters, relativeSpawn, drone.collisionRadius);
+    if (!finalCheck.valid) return rejectSpawn(finalCheck);
+    if (Math.abs(finalCheck.y - spawnPoint.y) > 0.01) {
+        spawnPoint.y = finalCheck.y;
+        drone.setSpawnPoint(0, spawnPoint.y, 0);
+        world.resetFlightPath?.(spawnPoint);
+        panoramaSensor?.reset();
+    }
+    controller.armed = true;
     cameraMode = normalizeViewMode(viewMode, 'first');
 
     resetFlightControlClock();
@@ -1275,6 +1285,9 @@ function moveSpawn(dt) {
     const fwd = { x: Math.sin(heading), z: Math.cos(heading) };
     const right = { x: Math.cos(heading), z: -Math.sin(heading) };
 
+    if (['KeyW', 'KeyS', 'KeyA', 'KeyD'].some(key => placementKeysDown.has(key))) {
+        document.getElementById('spawn-error').textContent = '';
+    }
     if (placementKeysDown.has('KeyW')) {
         spawnPoint.x += fwd.x * speed;
         spawnPoint.z += fwd.z * speed;
@@ -1319,15 +1332,14 @@ function drawRadar() {
 
     const ctx = canvas.getContext('2d');
     const polarFrame = panoramaSensor?.getDepthPolarScan?.() || null;
-    const scanAgeMs = polarFrame
-        ? Math.max(0, performance.now() - polarFrame.capturedAt)
-        : Infinity;
-    const scan = scanAgeMs <= DEPTH_TOPDOWN_MAX_AGE_MS ? polarFrame?.scan || null : null;
+    const { scan, fresh, opacity } = radarSample(polarFrame, performance.now());
+    canvas.style.cursor = fresh ? 'crosshair' : 'not-allowed';
     const goal = drone._idealGoal;
     const follow = document.getElementById('map-orientation').value === 'heading';
     displayedBearing = follow ? simYawToCompassBearingDeg(drone.yaw) : 0;
     drawDepthTopdown(ctx, canvas, scan, {
         mapBearingDeg: displayedBearing,
+        scanOpacity: opacity,
         waitingText: t('Waiting for depth'),
         testText: t('TEST'),
         captureYawDeg: polarFrame?.captureYawDeg ?? drone.yaw,
@@ -1646,6 +1658,17 @@ function setupSpawnAltitudeControls() {
     const panel = document.getElementById('spawn-altitude-panel');
     if (!slider || !input || !panel || panel._spawnAltitudeBound) return;
     panel._spawnAltitudeBound = true;
+    const absolute = document.getElementById('spawn-absolute');
+    absolute.checked = false;
+    const heights = { relative: 30, absolute: 100 };
+    absolute.addEventListener('change', () => {
+        heights[relativeSpawn ? 'relative' : 'absolute'] = spawnAltitudeMeters;
+        relativeSpawn = !absolute.checked;
+        document.getElementById('spawn-altitude-hint').textContent =
+            relativeSpawn ? 'Height above ground or rooftop' : 'Absolute height above ellipsoid';
+        absolute.blur();
+        setSpawnAltitude(heights[relativeSpawn ? 'relative' : 'absolute']);
+    });
 
     const commit = (value) => setSpawnAltitude(value);
     slider.addEventListener('input', () => commit(slider.value));
@@ -1665,7 +1688,13 @@ function setupSpawnAltitudeControls() {
 
     for (const el of [slider, input]) {
         el.addEventListener('pointerdown', (e) => e.stopPropagation());
-        el.addEventListener('keydown', (e) => e.stopPropagation());
+        el.addEventListener('keydown', (e) => {
+            e.stopPropagation();
+            if (e.code === 'KeyO' && mode === 'placement' && !controller.isSettingsOpen()) {
+                el.blur();
+                confirmSpawnAndFly();
+            }
+        });
     }
     syncSpawnAltitudeControls();
 }
@@ -1700,7 +1729,7 @@ function updateKeyGuide() {
         '<kbd>V</kbd> View · <kbd>P</kbd> Start point',
         ...(isSO3 ? ['<kbd>Tab</kbd> Settings'] : []),
     );
-    if (cameraMode === 'third') rows.push('Drag to orbit · Scroll to zoom');
+    if (cameraMode === 'third') rows.push('<span>Drag to orbit · Scroll to zoom</span>');
     const html = `<div class="guide-title">${title}</div>\n${rows.join('\n')}`;
     if (el.innerHTML !== html) el.innerHTML = html;
     if (!cleanMode) {
@@ -1810,15 +1839,14 @@ function cancelWaypoint() {
 }
 
 function setupKeyboard() {
+    window.addEventListener('flight-input-reset', () => {
+        placementKeysDown.clear();
+        placementInitClickUntil = 0;
+    });
     window.addEventListener('keydown', (e) => {
         if (controller && controller.isSettingsOpen && controller.isSettingsOpen()) return;
+        if (e.repeat && !placementKeysDown.has(e.code)) return;
         if (isTextEntryTarget(e.target)) {
-            // G key for goal setting works even when focus is on a text input
-            if (e.code === 'KeyG' && mode === 'flight' && drone && (drone.flightMode === 'so3')) {
-                placementKeysDown.add(e.code);
-                e.preventDefault();
-                return;
-            }
             if (mode === 'placement' && e.code === 'KeyI' && isPointerOverCesiumCanvas()) {
                 placementKeysDown.add(e.code);
                 e.preventDefault();

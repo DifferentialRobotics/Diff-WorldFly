@@ -1442,7 +1442,7 @@ export class Controller {
         window.addEventListener('keydown', (e) => {
             if (e.code === 'Tab') {
                 e.preventDefault();
-                this._toggleSettings();
+                if (!e.repeat) this._toggleSettings();
                 return;
             }
             if (e.code === 'Escape' && this.isSettingsOpen()) {
@@ -1451,6 +1451,8 @@ export class Controller {
                 this.closeSettings();
                 return;
             }
+            if (this.isSettingsOpen() || e.target?.closest?.('input, textarea, select, [contenteditable]')) return;
+            if (e.repeat && !this._keysDown.has(e.code)) return;
             this._keysDown.add(e.code);
         });
         window.addEventListener('keyup', (e) => {
@@ -1769,7 +1771,9 @@ export class Controller {
 
     _toggleSettings() {
         const panel = document.getElementById('settings-panel');
+        this._keysDown.clear();
         panel.classList.toggle('visible');
+        window.dispatchEvent(new Event('flight-input-reset'));
     }
 
     _buildSettingsUI() {

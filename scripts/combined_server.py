@@ -4,9 +4,10 @@
 DA360:  (/health, /depth, /depth/raw)
 YOPO:   (/yopo/health, /yopo/plan, /yopo/plan_full)
 
-/yopo/plan_full accepts a JPEG image (same as DA360 /depth) plus pose/goal.
+/yopo/plan_full accepts JPEG or RGBA8 pixels plus pose and goal.
 It returns a DA360 preview by default; ``include_preview=0`` omits preview-only
-fields. YOPO runs only when the selected depth mode is explicitly authorized
+fields. Set ``include_scan=1`` for numerical radar ranges without the JPEG.
+YOPO runs only when the selected depth mode is explicitly authorized
 for planning (a structurally validated metric calibration).
 """
 
@@ -246,7 +247,7 @@ def yopo_health():
         "api_version": API_VERSION,
         "device": yopo_runner.device,
         "model": Path(str(getattr(yopo_runner, "model_path", "unknown"))).name,
-        "strategy": os.environ.get("MINDCLOUD_YOPO_STRATEGY", "baseline"),
+        "strategy": os.environ.get("WORLDFLY_YOPO_STRATEGY") or os.environ.get("MINDCLOUD_YOPO_STRATEGY") or "baseline",
         "checkpoint_coverage": getattr(yopo_runner, "checkpoint_coverage", None),
         "checkpoint_missing_keys": getattr(yopo_runner, "checkpoint_missing_keys", None),
         "checkpoint_unexpected_keys": getattr(yopo_runner, "checkpoint_unexpected_keys", None),
@@ -604,6 +605,7 @@ def yopo_plan_full():
         started = time.perf_counter()
         identity = _response_identity(required=True)
         include_preview = _request_flag("include_preview", default=True)
+        include_scan = _request_flag("include_scan", default=False)
         prepare_preview = _request_flag("prepare_preview", default=False)
 
         # Validate all state before spending GPU time on the image.
@@ -644,13 +646,11 @@ def yopo_plan_full():
             prepare_preview=prepare_preview,
         )
 
-        # The planning path only needs pred_depth. Most frames can omit the UI
-        # preview and avoid polar reduction, colorization, JPEG/base64 work and
-        # their response bytes. Missing include_preview keeps the old contract.
+        # The radar can update independently of the optional color preview.
         polar_scan = depth_scale = depth_jpeg = None
         t_polar = t1
         t_color = t1
-        if include_preview:
+        if include_preview or include_scan:
             polar_scan = depth_to_polar_scan(
                 pred_depth,
                 getattr(da360_runner, "depth_mode", "da360-relative"),
@@ -658,7 +658,8 @@ def yopo_plan_full():
                     request_metadata.get("projection_config") or {}
                 ).get("verticalFovDeg", 180.0),
             )
-            t_polar = time.perf_counter()
+            t_polar = t_color = time.perf_counter()
+        if include_preview:
             colored, depth_scale = depth_to_color(pred_depth)
             if getattr(da360_runner, "depth_mode", "da360-relative") == "da360-metric":
                 depth_scale["unit"] = "metres"
@@ -743,11 +744,12 @@ def yopo_plan_full():
                 "traj_time": traj_time,
                 "planning_diagnostics": planning_diagnostics,
             })
+        if include_scan or include_preview:
+            resp_payload["polar_scan"] = polar_scan
         if include_preview:
             resp_payload.update({
                 "depth_image": depth_jpeg,
                 "depth_scale": depth_scale,
-                "polar_scan": polar_scan,
             })
         resp_payload.update(identity)
         resp = jsonify(resp_payload)

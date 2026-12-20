@@ -155,6 +155,32 @@ function newSensorWithFrame() {
     return sensor;
 }
 
+// Cancelling a browser JSON request must free the gate without installing a trajectory.
+{
+    const sensor = newSensorWithFrame();
+    sensor.setYopoPose({ x: 0, y: 100, z: 0, vx: 0, vy: 0, vz: 0 }, 0);
+    sensor.setYopoGoal({ x: 30, y: 100, z: 0 });
+    sensor.primeFromCaptureResult(new FakeCanvas('cancel-xhr'));
+    let sent, aborted = false;
+    const started = new Promise(resolve => { sent = resolve; });
+    globalThis.XMLHttpRequest = class {
+        open() {}
+        setRequestHeader() {}
+        send() { sent(); }
+        abort() { aborted = true; this.onabort(); this.onloadend(); }
+    };
+    try {
+        const pending = sensor._requestDepth(sensor.rgbCanvas);
+        await started;
+        sensor.resetYopoGoal('cancelled');
+        assert.equal(await pending, false);
+        assert.ok(aborted);
+        assert.equal(sensor._depthGate, false);
+    } finally {
+        delete globalThis.XMLHttpRequest;
+    }
+}
+
 // Rolling updates mutate only the target. They retain the request identity,
 // and a request already in flight owns an immutable goal snapshot.
 {
@@ -629,6 +655,9 @@ async function nextTask() {
     assert.equal(sensor._shouldRequestDepth(), false,
         'terminal pause suppresses otherwise eligible planning requests');
     assert.equal(sensor.getDepthState().planningPaused, true);
+    sensor.primeFromCaptureResult(new FakeCanvas('terminal-preview'));
+    assert.equal(sensor._desiredDepthMode(), 'preview');
+    assert.equal(sensor._shouldRequestDepth(), true, 'terminal preview can refresh the radar');
     assert.equal(sensor.setYopoPlanningPaused(false, 'terminal-aborted'), true);
     assert.equal(sensor.getDepthState().planningPaused, false);
     assert.equal(sensor._shouldRequestDepth(), false,
@@ -670,7 +699,9 @@ async function nextTask() {
             return previewResponse;
         }
         planningUrls.push(parsed);
+        assert.equal(parsed.searchParams.get('include_scan'), '1');
         return response({
+            polar_scan: METRIC_POLAR_SCAN,
             preview_included: false,
             preview_available: true,
             latency_ms: 30,
@@ -696,7 +727,9 @@ async function nextTask() {
     assert.equal(previewUrls.length, 1);
 
     sensor.setYopoPose({ x: 1, y: 100, z: 0, vx: 1, vy: 0, vz: 0, simTimeS: 1.05 }, 0);
-    sensor.primeFromCaptureResult(new FakeCanvas('slow-preview-second-rgb'));
+    sensor.primeFromCaptureResult(new FakeCanvas('slow-preview-second-rgb'), 0, {
+        transform: { position: { x: 1, y: 100, z: 0 }, rotation: { x: 0, y: 0, z: 0 } },
+    });
     assert.equal(await sensor._requestDepth(sensor.rgbCanvas), true,
         'next control request must finish before the prior preview decode');
     assert.equal(applyCalls, 2);
@@ -705,8 +738,10 @@ async function nextTask() {
     assert.equal(previewUrls.length, 1,
         'the stalled independent preview neither blocks nor duplicates planning');
 
+    assert.equal(sensor.getDepthPolarScan()?.requestId, 2, 'radar does not wait for a JPEG');
     resolvePreviewFetch();
     await sensor._waitForDepthPreviewIdle();
+    assert.equal(sensor.getDepthPolarScan()?.requestId, 2, 'late JPEG cannot rewind radar');
     assert.equal(sensor.depthCanvas.context.drawCalls.length, 1);
 
     sensor._lastPlanningPreviewFetchAt -= 501;

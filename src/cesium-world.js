@@ -1466,6 +1466,14 @@ export class CesiumWorld {
         if (this.spawnMarker) this.spawnMarker.show = false;
     }
 
+    resolveSpawnAltitude(meters, relative, collisionRadius) {
+        const surface = this.sampleHeightAtLocal(0, 0, Math.max(0.5, collisionRadius));
+        if (!Number.isFinite(surface)) return { valid: false, reason: 'surface-unresolved' };
+        const y = relative ? surface + meters : meters;
+        const result = this.validateGoalPlacement({ x: 0, y, z: 0 }, { collisionRadius });
+        return { ...result, y };
+    }
+
     // The picked roof/facade/terrain surface only supplies horizontal
     // coordinates. Validity depends on the fully composed goal and clearance.
     validateGoalPlacement(goalLocal, options = {}) {

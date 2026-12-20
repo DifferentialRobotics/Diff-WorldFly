@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
     bodyAzimuthToWorld,
     depthTopdownLabels,
+    radarSample,
     drawDepthTopdown,
     normalizeDepthPolarScan,
     polarScanCanvasPoints,
@@ -78,6 +79,13 @@ const metric = normalizeDepthPolarScan({
     values: [10, 20, null, 40],
 });
 assert.ok(metric?.metric);
+const sample = { capturedAt: 100, scan: metric, capturePosition: { x: 0, z: 0 } };
+assert.equal(radarSample(sample, 350).fresh, true);
+assert.equal(radarSample(sample, 351).fresh, false);
+assert.equal(radarSample(sample, 550).opacity, 0.5);
+assert.equal(radarSample(sample, 750).scan, null);
+assert.equal(radarSample({ ...sample, scan: relative }, 351).scan, null);
+assert.equal(radarSample(null, 200).fresh, false);
 assert.equal(depthTopdownLabels(metric).range, 'R 20m');
 clickGoal = topdownClickToGoalOffset(metric, 179, 95, 190, 190);
 assert.equal(clickGoal.mapping, 'metric');

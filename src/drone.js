@@ -446,6 +446,11 @@ export class Drone {
             ? this._so3FixedYaw
             : this._decomposeOrientation().yawDeg;
         this._so3Hold = { x: this.x, y: this.y, z: this.z, yawDeg };
+        // A rolling trajectory can expire at cruise speed. Brake with velocity
+        // feedback first, then latch the measured stop instead of flying back.
+        if (reason === 'trajectory-expired' || reason === 'trajectory-rejected') {
+            this._so3Hold.braking = Math.hypot(this.vx, this.vz) > 0.25;
+        }
         this._so3YawSetpointDeg = yawDeg;
         this._so3HoldCommandType = commandType || (FAILSAFE_HOLD_REASONS.has(reason)
             ? ControlCommandType.FAILSAFE_HOLD
@@ -2315,12 +2320,20 @@ export class Drone {
         const weightN = massKg * G;
         const maxThrustN = Math.max(0, this.maxThrust * G / 1000);
         const hold = this._so3Hold;
+        if (hold.braking) {
+            hold.x = this.x;
+            hold.z = this.z;
+            if (Math.hypot(this.vx, this.vz) <= 0.25) hold.braking = false;
+        }
+        // Limit velocity-loop bandwidth during braking so attitude lag does
+        // not turn a stop into a large reverse command. Keep normal hold gains.
+        const brakeGain = hold.braking ? Math.min(this.so3Kv, massKg * 2.4) : this.so3Kv;
         const requestedForce = {
-            x: -this.so3Kx * (this.x - hold.x) - this.so3Kv * this.vx,
+            x: -this.so3Kx * (this.x - hold.x) - brakeGain * this.vx,
             y: weightN
                 - this.so3KxVertical * (this.y - hold.y)
                 - this.so3KvVertical * this.vy,
-            z: -this.so3Kx * (this.z - hold.z) - this.so3Kv * this.vz,
+            z: -this.so3Kx * (this.z - hold.z) - brakeGain * this.vz,
         };
         const tiltLimited = limitTiltPreservingGravity(
             requestedForce.x,
