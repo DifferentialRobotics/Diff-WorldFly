@@ -4,7 +4,7 @@ set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PID_FILE="$SCRIPT_DIR/.dev-web.pid"
-API_CONTAINER="${MINDCLOUD_API_CONTAINER:-mindcloud-da360-yopo}"
+API_CONTAINER="${WORLDFLY_API_CONTAINER:-${MINDCLOUD_API_CONTAINER:-diff-worldfly-da360-yopo}}"
 LEGACY_WEB_CONTAINER="google-tiles-flight"
 status=0
 
@@ -84,6 +84,9 @@ if command -v docker >/dev/null 2>&1; then
         && echo "Web (Docker) 已停止" || true
     docker rm -f "$API_CONTAINER" >/dev/null 2>&1 \
         && echo "DA360+YOPO 已停止" || echo "DA360+YOPO 未运行"
+    if [[ "$API_CONTAINER" != "mindcloud-da360-yopo" ]]; then
+        docker rm -f "mindcloud-da360-yopo" >/dev/null 2>&1 || true
+    fi
 else
     echo "WARNING: Docker 不可用，无法检查推理容器" >&2
     status=1

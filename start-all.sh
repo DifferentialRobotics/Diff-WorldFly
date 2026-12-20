@@ -10,16 +10,16 @@ WEB_LOG="$SCRIPT_DIR/.dev-web.log"
 WEB_HOST="${MINDCLOUD_WEB_HOST:-127.0.0.1}"
 WEB_PORT="${MINDCLOUD_WEB_PORT:-8080}"
 API_PORT="${MINDCLOUD_API_PORT:-5688}"
-API_CONTAINER="${MINDCLOUD_API_CONTAINER:-mindcloud-da360-yopo}"
+API_CONTAINER="${WORLDFLY_API_CONTAINER:-${MINDCLOUD_API_CONTAINER:-diff-worldfly-da360-yopo}}"
 LEGACY_WEB_CONTAINER="google-tiles-flight"
-API_IMAGE="${MINDCLOUD_API_IMAGE:-mindcloud-da360-yopo:latest}"
+API_IMAGE="${WORLDFLY_API_IMAGE:-${MINDCLOUD_API_IMAGE:-diff-worldfly-da360-yopo:latest}}"
 DA360_MODEL="${DA360_MODEL_PATH_HOST:-$SCRIPT_DIR/third_party/DA360/checkpoints/DA360_large.pth}"
 if [[ -z "${DA360_MODEL_PATH_HOST:-}" && ! -s "$DA360_MODEL" ]]; then
     DA360_MODEL="$SCRIPT_DIR/models/da360/DA360_large.pth"
 fi
 DEFAULT_YOPO_STRATEGY="d70_h30_epoch30"
-YOPO_STRATEGY="${MINDCLOUD_YOPO_STRATEGY:-$DEFAULT_YOPO_STRATEGY}"
-if [[ -n "${MINDCLOUD_YOPO_STRATEGY:-}" ]]; then
+YOPO_STRATEGY="${WORLDFLY_YOPO_STRATEGY:-${MINDCLOUD_YOPO_STRATEGY:-$DEFAULT_YOPO_STRATEGY}}"
+if [[ -n "${WORLDFLY_YOPO_STRATEGY:-${MINDCLOUD_YOPO_STRATEGY:-}}" ]]; then
     YOPO_STRATEGY_SOURCE="环境变量覆盖"
 else
     YOPO_STRATEGY_SOURCE="默认"
@@ -330,6 +330,7 @@ run_args=(
     -v "$SCRIPT_DIR/scripts:/opt/server:ro"
     -e "YOPO_CONFIG=$YOPO_CONFIG_NAME"
     -e "YOPO_MODEL_PATH=$YOPO_CONTAINER_MODEL"
+    -e "WORLDFLY_YOPO_STRATEGY=$YOPO_STRATEGY"
     -e "MINDCLOUD_YOPO_STRATEGY=$YOPO_STRATEGY"
     -e "DA360_INPUT_SCALE=$INPUT_SCALE"
     -e "DA360_DEPTH_SCALE=${DA360_DEPTH_SCALE:-2.0}"
@@ -414,7 +415,7 @@ echo "========================================="
 echo "  推荐 Firefox:    ./launch-firefox-gpu.sh"
 echo "  备选 Chrome/T8L: ./launch-chrome-gpu.sh"
 if [[ "$YOPO_STRATEGY" == "$DEFAULT_YOPO_STRATEGY" ]]; then
-    echo "  可选 baseline:   MINDCLOUD_YOPO_STRATEGY=baseline ./start-all.sh"
+    echo "  可选 baseline:   WORLDFLY_YOPO_STRATEGY=baseline ./start-all.sh"
 else
     echo "  恢复默认策略:    ./start-all.sh"
 fi

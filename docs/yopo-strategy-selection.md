@@ -16,7 +16,7 @@
 切换到原有基线：
 
 ```bash
-MINDCLOUD_YOPO_STRATEGY=baseline ./start-all.sh
+WORLDFLY_YOPO_STRATEGY=baseline ./start-all.sh
 ```
 
 启动完成后核对运行身份：

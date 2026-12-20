@@ -21,9 +21,21 @@ fi
 export YOPO_MODEL_PATH="${YOPO_MODEL_PATH_HOST:-$root/models/yopo/d70_h30_epoch30/epoch30.pth}"
 export DA360_DEPTH_CALIB_PATH="${DA360_DEPTH_CALIB_PATH_HOST:-$root/config/calibration/da360-v1/depth_calibration.json}"
 export DA360_DEPTH_MODE=da360-metric DA360_INPUT_SCALE=0.46 DA360_RESAMPLE=bicubic
-export MINDCLOUD_YOPO_STRATEGY=d70_h30_epoch30 YOPO_CONFIG=d70_h30_cruise15_recovery.yaml
+export WORLDFLY_YOPO_STRATEGY="${WORLDFLY_YOPO_STRATEGY:-${MINDCLOUD_YOPO_STRATEGY:-d70_h30_epoch30}}" YOPO_CONFIG=d70_h30_cruise15_recovery.yaml
 export DA360_ALLOWED_ORIGINS=http://127.0.0.1:8080,http://localhost:8080
 [[ -s "$DA360_DEPTH_CALIB_PATH" ]] || { echo 'Missing depth calibration' >&2; exit 1; }
+"$python_bin" - <<'PYPORT'
+import socket
+for port in (5688, 8080):
+    with socket.socket() as sock:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            sock.bind(("127.0.0.1", port))
+        except OSError as exc:
+            raise SystemExit(f"Cannot start on 127.0.0.1:{port} ({exc}). Check existing services.")
+PYPORT
+MINDCLOUD_SERVICE_SESSION_ID=$("$python_bin" -c 'import uuid; print(uuid.uuid4())')
+export MINDCLOUD_SERVICE_SESSION_ID
 "$python_bin" scripts/verify_dependencies.py --da360-model "$DA360_MODEL_PATH" --yopo-model "$YOPO_MODEL_PATH"
 "$python_bin" -u scripts/combined_server.py --host 127.0.0.1 --port 5688 &
 api=$!
@@ -36,8 +48,17 @@ trap cleanup EXIT
 trap 'exit 130' INT TERM
 for ((i=0;i<180;i++)); do
     kill -0 "$api" || exit 1
-    if curl -fs --max-time 2 http://127.0.0.1:5688/health >/dev/null &&
-       curl -fs --max-time 2 http://127.0.0.1:5688/yopo/health >/dev/null; then
+    if curl --noproxy 127.0.0.1 -fs --max-time 2 http://127.0.0.1:5688/health >/dev/null &&
+       curl --noproxy 127.0.0.1 -fs --max-time 2 http://127.0.0.1:5688/yopo/health |
+       "$python_bin" -c '
+import json, os, sys
+try:
+    health = json.load(sys.stdin)
+except ValueError:
+    sys.exit(1)
+sys.exit(0 if isinstance(health, dict) and health.get("ok") is True and
+         health.get("service_session_id") == os.environ["MINDCLOUD_SERVICE_SESSION_ID"] else 1)
+'; then
         "$python_bin" -u scripts/serve.py 8080 &
         web=$!
         wait -n "$web" "$api"

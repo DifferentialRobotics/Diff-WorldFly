@@ -67,6 +67,6 @@
     }
   },
   "container_images": {
-    "yopo_base": "ghcr.io/cn-ryw/yopo:sim-u2004-noetic-py38"
+    "yopo_base": "pytorch/pytorch:2.1.1-cuda12.1-cudnn8-runtime"
   }
 }

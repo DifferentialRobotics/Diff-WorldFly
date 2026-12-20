@@ -52,10 +52,10 @@ curl -fL https://cdn.jsdelivr.net/npm/playcanvas@2.17.2/build/playcanvas.min.js 
 
 需要排查启动或推理延迟时，分别使用 `./start-local.sh --verbose` 和 `./launch-chrome-gpu.sh --verbose`。前者增加模型预热、规划参数、HTTP 请求状态和每帧联合规划耗时，后者显示浏览器配置目录、日志路径和启动进程号。预热耗时只反映首次前向计算。权重覆盖率表示匹配的模型参数占比，实际航点执行情况请查看飞行日志。
 
-使用 Docker 时需另装 NVIDIA Container Toolkit，并具备基础镜像的拉取权限。准备相同的源码、渲染库和权重后运行以下命令。
+使用 Docker 时需另装 NVIDIA Container Toolkit。准备相同的源码、渲染库和权重后运行以下命令。
 
 ```bash
-docker build -f Dockerfile.da360-yopo -t mindcloud-da360-yopo:latest .
+docker build -f Dockerfile.da360-yopo -t diff-worldfly-da360-yopo:latest .
 DA360_MODEL_PATH_HOST="$PWD/models/da360/DA360_large.pth" \
 DA360_DEPTH_CALIB_PATH_HOST="$PWD/config/calibration/da360-v1/depth_calibration.json" \
 ./start-all.sh

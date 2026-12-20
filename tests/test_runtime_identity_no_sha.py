@@ -42,6 +42,6 @@ def test_dependency_manifest_contains_readable_versions_without_digests():
         "/zwhhhhh9/YOPO_360.git"
     )
     assert manifest["runtime_dependencies"]["yopo"]["required_files"]
-    assert manifest["container_images"]["yopo_base"].endswith(
-        ":sim-u2004-noetic-py38"
+    assert manifest["container_images"]["yopo_base"] == (
+        "pytorch/pytorch:2.1.1-cuda12.1-cudnn8-runtime"
     )

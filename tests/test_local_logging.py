@@ -31,3 +31,25 @@ def test_web_request_logging(monkeypatch, mode, code):
     else:
         fmt, *values = handler.log_message.call_args.args
         assert fmt % tuple(values) == f"GET /src/main.js {int(code)}"
+
+
+@pytest.mark.parametrize("port", [5688, 8080])
+def test_occupied_port_stops_before_loading_models(monkeypatch, port):
+    import errno
+    import socket
+
+    monkeypatch.setenv("WORLDFLY_PYTHON", sys.executable)
+    with socket.socket() as listener:
+        listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            listener.bind(("127.0.0.1", port))
+            listener.listen()
+        except OSError as exc:
+            if exc.errno != errno.EADDRINUSE:
+                raise
+            pytest.skip("Run without live servers to exercise individual ports")
+        result = subprocess.run([str(ROOT / "start-local.sh")], capture_output=True,
+                                text=True, timeout=5)
+        assert result.returncode != 0
+        assert f"Cannot start on 127.0.0.1:{port}" in result.stderr
+        assert "loading DA360" not in result.stdout

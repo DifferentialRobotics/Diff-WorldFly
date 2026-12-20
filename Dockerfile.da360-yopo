@@ -1,7 +1,8 @@
-ARG YOPO_BASE_IMAGE=ghcr.io/cn-ryw/yopo:sim-u2004-noetic-py38
+ARG YOPO_BASE_IMAGE=pytorch/pytorch:2.1.1-cuda12.1-cudnn8-runtime
 FROM ${YOPO_BASE_IMAGE}
 
-ENV PYTHONUNBUFFERED=1 \
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONUNBUFFERED=1 \
     OPENCV_IO_ENABLE_OPENEXR=1 \
     DA360_ROOT=/opt/DA360 \
     YOPO_ROOT=/opt/YOPO_360 \
@@ -11,13 +12,21 @@ ENV PYTHONUNBUFFERED=1 \
     YOPO_CHANNELS_LAST=0 \
     DA360_MAX_CONTENT_LENGTH=8388608
 
-ENV PATH="/opt/venv/bin:$PATH"
+RUN python3 -m pip install --no-cache-dir --upgrade pip \
+    && python3 -m pip install --no-cache-dir \
+        "numpy<2" \
+        scipy \
+        flask \
+        flask-cors \
+        ruamel.yaml \
+        pyyaml \
+        "timm==1.0.28" \
+        "opencv-python-headless<4.12" \
+        pillow \
+        einops
 
 # DA360 code
 COPY third_party/DA360 "$DA360_ROOT"
-COPY third_party/wheels /tmp/wheels
-RUN python3 -m pip install --no-cache-dir --no-deps --no-index --find-links /tmp/wheels timm \
-    && rm -rf /tmp/wheels
 
 # YOPO code (must be at /opt/YOPO_360/YOPO for config module discovery)
 COPY third_party/YOPO /opt/YOPO_360/YOPO
