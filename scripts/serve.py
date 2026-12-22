@@ -314,6 +314,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         if self._reject_untrusted_host():
             return
+        if self.path == '/api/dap-preview':
+            self._send_plain(200, 'enabled' if os.getenv('WORLDFLY_DAP') == '1' else 'disabled')
+            return
         if self.path.startswith('/api/path/'):
             if self._reject_cross_origin_api():
                 return

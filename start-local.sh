@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
 # Native CUDA inference and loopback web server. Ctrl+C stops both.
 set -euo pipefail
-usage() { echo 'Usage: ./start-local.sh [--verbose]'; }
-if (( $# > 1 )); then usage >&2; exit 2; fi
-case "${1:-}" in
-    '') export WORLDFLY_LOG_MODE=compact ;;
-    --verbose) export WORLDFLY_LOG_MODE=verbose ;;
-    -h|--help) usage; exit 0 ;;
-    *) usage >&2; exit 2 ;;
-esac
+usage() { echo 'Usage: ./start-local.sh [--verbose] [--with-dap]'; }
+export WORLDFLY_LOG_MODE=compact WORLDFLY_DAP=0
+for arg in "$@"; do
+    case "$arg" in
+        --verbose) export WORLDFLY_LOG_MODE=verbose ;;
+        --with-dap) export WORLDFLY_DAP=1 ;;
+        -h|--help) usage; exit 0 ;;
+        *) usage >&2; exit 2 ;;
+    esac
+done
 cd "$(dirname "$0")"
 root="$PWD"
 python_bin="${WORLDFLY_PYTHON:-$root/.venv/bin/python}"
@@ -25,8 +27,8 @@ export WORLDFLY_YOPO_STRATEGY="${WORLDFLY_YOPO_STRATEGY:-${MINDCLOUD_YOPO_STRATE
 export DA360_ALLOWED_ORIGINS=http://127.0.0.1:8080,http://localhost:8080
 [[ -s "$DA360_DEPTH_CALIB_PATH" ]] || { echo 'Missing depth calibration' >&2; exit 1; }
 "$python_bin" - <<'PYPORT'
-import socket
-for port in (5688, 8080):
+import os, socket
+for port in ([5688, 8080, 5689] if os.environ["WORLDFLY_DAP"] == "1" else [5688, 8080]):
     with socket.socket() as sock:
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
@@ -40,14 +42,27 @@ export MINDCLOUD_SERVICE_SESSION_ID
 "$python_bin" -u scripts/combined_server.py --host 127.0.0.1 --port 5688 &
 api=$!
 web=''
+dap=''
 cleanup() {
-    kill "$api" ${web:+"$web"} 2>/dev/null || true
+    kill "$api" ${dap:+"$dap"} ${web:+"$web"} 2>/dev/null || true
     wait || true
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM
+if [[ "$WORLDFLY_DAP" == 1 ]]; then
+    "$python_bin" -u scripts/dap_preview.py &
+    dap=$!
+fi
 for ((i=0;i<180;i++)); do
     kill -0 "$api" || exit 1
+    if [[ -n "$dap" ]]; then
+        kill -0 "$dap" || exit 1
+        if ! curl --noproxy 127.0.0.1 -fs --max-time 2 http://127.0.0.1:5689/health |
+            grep -Fq "$MINDCLOUD_SERVICE_SESSION_ID"; then
+            sleep 1
+            continue
+        fi
+    fi
     if curl --noproxy 127.0.0.1 -fs --max-time 2 http://127.0.0.1:5688/health >/dev/null &&
        curl --noproxy 127.0.0.1 -fs --max-time 2 http://127.0.0.1:5688/yopo/health |
        "$python_bin" -c '
@@ -61,7 +76,7 @@ sys.exit(0 if isinstance(health, dict) and health.get("ok") is True and
 '; then
         "$python_bin" -u scripts/serve.py 8080 &
         web=$!
-        wait -n "$web" "$api"
+        wait -n "$web" "$api" ${dap:+"$dap"}
         exit $?
     fi
     sleep 1
