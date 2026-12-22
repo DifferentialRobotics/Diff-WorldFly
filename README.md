@@ -26,7 +26,7 @@
 
 ## 概述
 
-**Diff-WorldFly** 是面向城市无人机感知、规划与控制研究的浏览器端闭环仿真平台。平台基于 CesiumJS 加载 Google Photorealistic 3D Tiles，在真实城市三维场景中完成从感知、规划到控制的完整闭环：六面相机生成 360° 全景图像，DA360 估计深度，YOPO 规划局部轨迹，SO3 控制器以 200 Hz 跟踪轨迹并更新飞行状态。
+**Diff-WorldFly** 是面向城市无人机感知、规划与控制研究的浏览器端闭环仿真平台。平台基于 CesiumJS 加载 Google Photorealistic 3D Tiles，在真实城市三维场景中完成从感知、规划到控制的完整闭环：六面相机生成 360° 全景图像，DA360 估计深度，YOPO360 规划局部轨迹，SO3 控制器以 200 Hz 跟踪轨迹并更新飞行状态。
 
 <div align="center">
 <table>
@@ -112,7 +112,7 @@
 | ------------ | ----------------- | -------------------------------------------------------------------- |
 | 场景与任务   | 浏览器            | 渲染三维城市，接收固定航点或遥控器滚动航点                           |
 | 全景感知     | 浏览器 + 本机 GPU | 六面相机拼接 384×192 全景图，DA360 估计相对视差并按标定参数换算深度 |
-| 局部规划     | 本机 GPU          | YOPO 评估 72 条候选轨迹，输出代价最低的 Poly5 轨迹                   |
+| 局部规划     | 本机 GPU          | YOPO360 评估 72 条候选轨迹，输出代价最低的 Poly5 轨迹                   |
 | 控制与动力学 | 浏览器            | SO3 控制器跟踪轨迹，200 Hz 积分动力学并检测碰撞                      |
 
 推理服务默认监听 `127.0.0.1:5688`。接口与数据流详见[系统架构文档](docs/ARCHITECTURE.zh-CN.md)；矢量源文件见 [SVG](docs/assets/architecture/diff-worldfly-architecture.svg) 与[技术细节图](docs/assets/architecture/diff-worldfly-system-architecture.svg)。
@@ -123,7 +123,7 @@
 | 功能               | 依赖                                                                     |
 | ------------------ | ------------------------------------------------------------------------ |
 | 地图浏览与手动飞行 | Python 3、支持 WebGL 2 的桌面浏览器、Cesium ion 访问令牌                 |
-| 自主视觉导航       | Linux、NVIDIA GPU、CUDA 版 PyTorch、DA360 与 YOPO 模型权重、深度标定文件 |
+| 自主视觉导航       | Linux、NVIDIA GPU、CUDA 版 PyTorch、DA360 与 YOPO360 模型权重、深度标定文件 |
 | 遥控器接入         | 支持 Web Serial 的 Chrome 浏览器、RadioMaster T8L 或兼容遥控器           |
 
 ## 快速开始
@@ -226,7 +226,7 @@ WORLDFLY_YOPO_STRATEGY=baseline ./scripts/start-all.sh
 | [操作指南](docs/USER_GUIDE.zh-CN.md)                            | 飞行模式、按键与遥控器、常见问题          |
 | [系统架构](docs/ARCHITECTURE.zh-CN.md)                          | 模块划分、数据流与接口定义                |
 | [控制器与深度模型对照](docs/TRACKING.zh-CN.md)                  | DA360 与 DAP 预览、同图测距和受阻航线评测 |
-| [规划策略](docs/yopo-strategy-selection.md)                     | YOPO 策略参数与选择                       |
+| [规划策略](docs/yopo-strategy-selection.md)                     | YOPO360 策略参数与选择                       |
 | [深度标定](docs/research/da360-sim-calibration/README.zh-CN.md) | DA360 标定方法与数据                      |
 
 欢迎通过 Issue 反馈问题，贡献方式见[贡献指南](.github/CONTRIBUTING.md)，安全问题请参阅[安全策略](.github/SECURITY.md)。
