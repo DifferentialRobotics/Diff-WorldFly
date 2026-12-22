@@ -1,4 +1,4 @@
-/** Navigation safety contract: 4 m arrival, leveled yaw, and YOPO envelopes. */
+/** Navigation safety contract: low-speed arrival, leveled yaw, and YOPO envelopes. */
 import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 
@@ -24,7 +24,7 @@ function close(actual, expected, message, epsilon = 1e-9) {
     assert(Math.abs(actual - expected) <= epsilon, `${message}: expected ${expected}, got ${actual}`);
 }
 
-assert(ARRIVAL_DISTANCE_M === 4, 'arrival radius is the authoritative 4 m');
+assert(ARRIVAL_DISTANCE_M === 0.3, 'fixed goal stop tolerance is 30 cm');
 
 const mainSource = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
 assert(
@@ -59,7 +59,7 @@ assert(
 }
 
 // A rolling target update keeps the current Poly5 and never enters the fixed
-// waypoint arrival state, even when its moving target is inside 4 m.
+// waypoint arrival state, even when its moving target is inside the stop tolerance.
 {
     const drone = new Drone();
     drone.x = 0; drone.y = 10; drone.z = 0;
@@ -79,7 +79,7 @@ assert(
     assert(drone._idealGoal !== null, 'rolling goal does not use fixed-waypoint arrived cleanup');
 }
 
-for (const distance of [3.9, 4.1, 8.9]) {
+for (const distance of [0.29, 0.31, 8.9]) {
     const drone = new Drone();
     drone.x = 0; drone.y = 10; drone.z = 0;
     drone.setIdealGoal({ x: distance, y: 10, z: 0 });
@@ -88,29 +88,27 @@ for (const distance of [3.9, 4.1, 8.9]) {
         `${distance} m must not arrive while disarmed and before any valid trajectory`);
 }
 
-// Entering the 4 m sphere commits the already-installed final Poly5 even at
-// speed; it does not cut the path or apply an acceleration/endpoint gate.
+// High-speed proximity does not count as a stop.
 {
     const drone = new Drone();
     drone.x = 0; drone.y = 10; drone.z = 0;
     drone.vx = 15;
     drone.flightMode = 'so3';
     drone._prevFlightMode = 'so3';
-    drone.setIdealGoal({ x: 3.9, y: 10, z: 0 });
+    drone.setIdealGoal({ x: 0.2, y: 10, z: 0 });
     assert(drone.setYopoTrajectory(
         [2, 0, -20, 10, 0, 0, 0, 0, 0],
         0.5,
     ), 'high-speed arrival precondition trajectory is accepted');
     drone.update(0.005, { armed: true }, null);
     assert(drone._idealGoal !== null, 'goal remains active until the final Poly5 ends');
-    assert(drone.getControlDiagnostics().terminalPhase === 'terminal-track',
-        'high-speed 4 m crossing commits the current final Poly5');
+    assert(drone.getControlDiagnostics().terminalPhase === 'approach',
+        'high-speed crossing keeps the approach active');
     assert(drone._trajectory.active,
         'high-speed terminal proximity does not discard the obstacle-aware path');
 }
 
-// The committed short Poly5 completes, then arrival enters SO3 hold without an
-// extra stationary dwell or exact-position gate.
+// A stationary vehicle remains in the mission through the dwell.
 {
     const drone = new Drone();
     drone.x = 0; drone.y = 10; drone.z = 0;
@@ -122,12 +120,12 @@ for (const distance of [3.9, 4.1, 8.9]) {
         0.05,
     ), 'settled arrival precondition trajectory is accepted');
     drone.update(0.005, { armed: true }, null);
-    assert(drone._terminalPhase === 'terminal-track',
-        'arrival radius commits the current short Poly5');
-    for (let step = 0; step < 30 && drone._idealGoal !== null; step++) {
+    assert(drone._terminalPhase === 'terminal-decelerating',
+        'braking takes ownership');
+    for (let step = 0; step < 120 && drone._idealGoal !== null; step++) {
         drone.update(0.005, { armed: true }, null);
     }
-    assert(drone._idealGoal === null, 'final Poly5 completion declares arrival without dwell');
+    assert(drone._idealGoal === null, 'stationary dwell declares arrival');
     assert(drone._navigationState === 'arrived' && drone._terminalPhase === 'arrived',
         'arrival transitions directly into SO3 hold');
 }

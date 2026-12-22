@@ -611,7 +611,7 @@ function readySo3Drone(endpoint = SO3_ENDPOINT, duration = 1.125) {
         context,
     ), 'terminal deadline rollback precondition trajectory is accepted');
     drone.update(DT, input(), null);
-    assert(drone._terminalPhase === 'terminal-track' && drone._trajectory.active,
+    assert(drone._terminalPhase === 'terminal-decelerating' && drone._terminalCandidate?.tracker.active,
         'safe terminal candidate is frozen before rollback');
     assert(drone.invalidateYopoTrajectory(
         'trajectory-apply-deadline-exceeded',
@@ -723,40 +723,22 @@ function readySo3Drone(endpoint = SO3_ENDPOINT, duration = 1.125) {
         'an elapsed capture-time trajectory never reaches DIRECT_ACCELERATION');
 }
 
-// Fixed-goal completion is a measured 4 m radius event. It does not depend on
-// candidate endpoint proximity, speed, or a fitted Poly5 acceleration gate.
+// A fast close pass cannot complete a goal or suppress replans when
+// a feasible local stopping curve is unavailable.
 {
-    const drone = new Drone();
-    drone.flightMode = 'so3';
-    drone.update(DT, input(), null);
-    drone.x = 14.1;
+    const drone = readySo3Drone();
     drone.vx = 15;
-    drone.setIdealGoal({ x: 18, y: 2, z: 0 });
-    assert(drone.setYopoTrajectory(
-        [16, 0, -20, 2, 0, 0, 0, 0, 0],
-        0.5,
-        { generation: 41, frameId: 410, requestId: 'terminal-radius' },
-    ), 'high-acceleration final trajectory remains valid in simulation');
-    const committedPolyX = drone._yopoPolyX;
+    drone.setIdealGoal({ x: 0.2, y: drone.y, z: 0 });
+    assert(drone.setYopoTrajectory([15, 15, 0, drone.y, 0, 0, 0, 0, 0], 1),
+        'constant speed trajectory accepted');
     drone.update(DT, input(), null);
-    assert(drone._terminalPhase === 'terminal-track' && drone._trajectory.active,
-        'entering the 4 m radius commits the current Poly5 at any speed');
-    assert(drone._goalReached && drone._idealGoal !== null,
-        'radius entry is recorded while the committed short trajectory finishes');
-    const intake = drone.getYopoTrajectoryIntakeDisposition();
-    assert(intake.outcome === 'ignored' && intake.reason === 'terminal-committed',
-        'terminal commit pauses later rolling responses');
-    assert(!drone.setYopoTrajectory(
-        [17, 0, 0, 2, 0, 0, 0, 0, 0],
-        0.5,
-    ), 'later response cannot splice the committed final Poly5');
-    assert(drone._yopoPolyX === committedPolyX && drone._trajectory.active,
-        'rejected replacement leaves the committed final Poly5 intact');
+    assert(!drone._goalReached && drone._trajectory.active,
+        'passing through at speed keeps the planner active');
+    assert(drone.getYopoTrajectoryIntakeDisposition().outcome === 'accept',
+        'rolling replans remain possible');
 }
 
-// Once the committed short segment expires, arrival immediately latches the
-// measured endpoint as an SO3 hold. No exact-position or stationary dwell gate
-// is inserted after the radius event.
+// Once the vehicle is stationary, only a continuous dwell completes arrival.
 {
     const drone = new Drone();
     drone.flightMode = 'so3';
@@ -767,13 +749,15 @@ function readySo3Drone(endpoint = SO3_ENDPOINT, duration = 1.125) {
         0.05,
     ), 'stationary final trajectory is accepted');
     drone.update(DT, input(), null);
-    assert(drone._terminalPhase === 'terminal-track' && drone._trajectory.active,
-        'radius entry preserves the active final Poly5');
-    for (let step = 0; step < 30 && drone._navigationState !== 'arrived'; step++) {
+    assert(drone._terminalPhase === 'terminal-decelerating' && drone._terminalCandidate?.tracker.active,
+        'the stop trajectory takes ownership');
+    assert(!drone.setYopoTrajectory([1, 0, 0, 2, 0, 0, 0, 0, 0], 1),
+        'later response cannot splice the committed stop');
+    for (let step = 0; step < 120 && drone._navigationState !== 'arrived'; step++) {
         drone.update(DT, input(), null);
     }
     assert(drone._navigationState === 'arrived' && drone._terminalPhase === 'arrived',
-        'Poly5 expiry completes the mission without an additional dwell');
+        'stationary dwell completes the mission');
     assert(drone._idealGoal === null && !drone._trajectory.active,
         'arrival clears the goal and stops planning');
     near(drone._so3Hold.x, drone.x, 1e-12,
@@ -806,8 +790,8 @@ function readySo3Drone(endpoint = SO3_ENDPOINT, duration = 1.125) {
         1,
     ), 'terminal collision precondition trajectory is accepted');
     drone.update(DT, input(), null);
-    assert(drone._terminalPhase === 'terminal-track',
-        'terminal collision precondition enters terminal-track');
+    assert(drone._terminalPhase === 'terminal-decelerating',
+        'terminal collision precondition enters braking');
     let collisionQueries = 0;
     drone.update(DT, input(), {
         queryCollisionResponse() {
@@ -935,36 +919,22 @@ function readySo3Drone(endpoint = SO3_ENDPOINT, duration = 1.125) {
     assert(Math.abs(drone.vx) < 0.2, 'expired segment must settle into a stationary hold');
 }
 
-// Terminal eligibility is based on the authorized endpoint, but the terminal
-// transition must use the physical state after the complete suffix. This
-// constant-velocity segment enters the 4 m sphere only during sample 10/10;
-// expiring one sample early would incorrectly abort it as terminal-track-missed.
+// A deferred collision check owns the final arrival decision.
 {
-    const duration = 0.05;
-    const drone = new Drone();
-    drone.flightMode = 'so3';
-    drone.update(DT, input(), null);
-    drone.vx = 1;
-    drone.setIdealGoal({ x: 4.045, y: 2, z: 0 });
-    assert(drone.setYopoTrajectory(
-        [0.05, 1, 0, 2, 0, 0, 0, 0, 0],
-        duration,
-        { generation: 43, frameId: 430, requestId: 'terminal-endpoint-boundary' },
-    ), 'terminal endpoint-boundary trajectory is accepted');
-
-    for (let step = 0; step < 10; step++) {
-        drone.update(DT, input(), null);
-    }
-    assert(Math.abs(drone.x - 4.045) < 4,
-        'the final Poly5 sample advances the physical state inside the 4m terminal boundary');
-
-    // Terminal logic observes the post-physics radius crossing at the next
-    // fixed-step boundary, then expiry transitions directly to arrival hold.
-    if (drone._terminalPhase !== 'arrived') drone.update(DT, input(), null);
-    assert(drone._terminalPhase === 'arrived' && drone._navigationState === 'arrived',
-        'the endpoint boundary transitions directly to arrival hold');
-    assert(!drone.consumeReplanRequest(),
-        'a boundary reached by the final authorized sample does not spuriously replan');
+    const drone = readySo3Drone();
+    drone.setIdealGoal({ x: drone.x, y: drone.y, z: drone.z });
+    assert(drone.setYopoTrajectory([drone.x, 0, 0, drone.y, 0, 0, drone.z, 0, 0], 1),
+        'terminal boundary precondition');
+    for (let i = 0; i < 101; ++i) drone.update(DT, input(), null, true);
+    assert(drone._terminalArrivalPending && drone._idealGoal, 'wait for deferred contact check');
+    let hit = true;
+    drone.resolveFrameCollision({ queryCollisionResponse() {
+        if (!hit) return null;
+        hit = false;
+        return { penetration: 0.1, normal: { x: -1, y: 0, z: 0 }, source: 'overlap' };
+    } }, { x: 0, y: 2, z: 0 });
+    assert(drone._terminalPhase === 'approach' && drone._idealGoal,
+        'contact on final step prevents arrival');
 }
 
 {

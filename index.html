@@ -679,7 +679,7 @@
         #view-choice-hint {
             margin-top: 14px; font-family: 'Courier New', monospace; font-size: 12px; color: #8aa;
         }
-        #ui-language, #start-language, #map-orientation {
+        #depth-model, #ui-language, #start-language, #map-orientation {
             background: #15243b; color: white; border: 1px solid #507297;
             padding: 6px 10px; border-radius: 6px; font-size: 14px;
         }
@@ -742,6 +742,13 @@
             <h1>Diff-WorldFly</h1>
             <p>Visual Navigation &amp; Flight Simulation</p>
             <select id="start-language" aria-label="Language / 语言"><option value="en">English</option><option value="zh-CN">简体中文</option></select>
+            <div id="depth-choice" hidden style="margin-bottom:16px">
+                <label for="depth-model">Depth model</label>
+                <select id="depth-model">
+                    <option value="da360" selected>DA360 · YOPO</option>
+                    <option value="dap">DAP · Manual preview only</option>
+                </select>
+            </div>
             <div class="token-row">
                 <label for="cesium-token-input">Cesium ion Access Token</label>
                 <button id="cesium-token-clear" type="button" hidden>Clear saved token</button>
@@ -865,7 +872,7 @@
         </div>
         <div class="panorama-pane">
             <div class="panorama-pane-header">
-                <span>DA360 DEPTH</span>
+                <span id="depth-model-label">DA360 DEPTH</span>
                 <span class="panorama-status" id="panorama-depth-status">offline</span>
             </div>
             <canvas id="panorama-depth-canvas" width="384" height="192"></canvas>

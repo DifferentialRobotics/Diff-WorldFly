@@ -1,5 +1,15 @@
 // Keep English as the fallback for technical diagnostics and third-party controls.
 const zh = {
+    'DA360/YOPO request failed': 'DA360/YOPO 请求失败',
+    'Flight request failed': '无法连接本机推理服务，请检查服务是否运行',
+    'Failed to fetch': '网络请求失败，请检查连接',
+    'All views captured. Waiting for map detail.': '全景已采集，正在加载地图细节。',
+    'RGB too dark': '全景过暗',
+    'Panorama too dark · Wait for tiles before setting a waypoint': '全景图过暗，请等待瓦片加载后重新设点',
+    'Depth model': '深度模型',
+    'DAP · Manual preview only': 'DAP · 仅手动飞行预览',
+    'DAP · Near white · 20 m dark': 'DAP · 近白远暗 · 量程 20 米',
+    'Flight blocked · Holding position · Choose another waypoint': '航路受阻，已转入悬停，请重新选择航点',
     'Visual Navigation & Flight Simulation': '视觉导航与飞行仿真',
     'Cesium ion Access Token': 'Cesium ion 访问令牌',
     'Remember on this device': '在本机记住令牌',
@@ -108,8 +118,8 @@ export function t(text) {
         .replace(/^HID Connected: /, 'HID 已连接：')
         .replace(/^Gamepad: /, '手柄：').replace(/^Btn (\d+)$/, '按钮 $1')
         .replace(/^Axis (\d+)$/, '轴 $1').replace(/^lon (.+) \| lat (.+) \| alt (.+)$/, '经度 $1 | 纬度 $2 | 高度 $3')
-        .replace(/^RGB (READY|CAPTURING|LOADING) /, (_, state) =>
-            'RGB ' + ({ READY: '就绪', CAPTURING: '采集中', LOADING: '加载中' })[state] + ' ')
+        .replace(/^RGB (READY|REFINING|CAPTURING|LOADING) /, (_, state) =>
+            'RGB ' + ({ READY: '就绪', REFINING: '瓦片加载中', CAPTURING: '采集中', LOADING: '加载中' })[state] + ' ')
         .replace(/^(Pos|Vel|Alt) K/, (_, key) => ({ Pos: '位置', Vel: '速度', Alt: '高度' })[key] + ' K')
         .replace(/^SO3 YOPO Auto: Cruise-(\d+).*/, 'YOPO 规划参考速度 $1 m/s，实际速度随轨迹变化。')
         .replace(/^(planning|preview|ready|idle|offline|loading|near|far)\b|(?<=· )(stale|blocked|paused|rejected)$/g, key =>
@@ -194,4 +204,26 @@ export function setupLanguage() {
         save('diff-language', select.value);
     });
     orientation.addEventListener('change', () => save('diff-map', orientation.value));
+}
+
+
+// Keep stable reason codes for diagnostics. Resolve text at display time so
+// switching the language while a warning is visible updates it immediately.
+const waypointWarnings = {
+    'invalid-position': ['Invalid waypoint. Pick a different location.', '航点坐标无效，请重新选点。'],
+    'surface-unresolved': ['Map detail is still loading. Try again shortly.', '该处地图尚未加载完成，请稍后重新选点。'],
+    'goal-inside-surface': ['Waypoint too low. Hold G and scroll up to raise it, or pick open space.', '航点高度不足。按住 G 向上滚动滚轮调高航点，或改选空旷位置。'],
+    'clearance-query-failed': ['Unable to check clearance. Wait for the map to load and try again.', '暂时无法确认航点周围的净空，请等待地图加载后重试。'],
+    'goal-clearance-obstructed': ['Waypoint too close to an obstacle. Pick a spot farther away.', '航点离建筑或地形太近，请在离障碍物更远的位置选点。'],
+    'no-surface': ['No surface found. Click visible terrain or a building.', '未选中地表，请点击可见的地面或建筑。'],
+    'stale-scan': ['Wait for fresh depth data before selecting a radar waypoint.', '小地图深度数据尚未更新，请稍后重新选点。'],
+    'outside-radar': ['Click inside the radar circle.', '请在小地图圆圈内选点。'],
+    'preview-only': ['DAP is preview only. Select DA360 at startup for waypoint flight.', 'DAP 仅支持预览。请在启动页选择 DA360 后再使用航点飞行。'],
+    'panorama-too-dark': ['Panorama too dark. Wait for map detail and try again.', '全景过暗，请等待地图细节加载后重新选点。'],
+};
+
+export function waypointWarning(reason) {
+    const messages = Object.hasOwn(waypointWarnings, reason) ? waypointWarnings[reason]
+        : ['Waypoint unavailable. Pick another location.', '无法设置航点，请重新选点。'];
+    return messages[globalThis.document?.documentElement?.lang === 'zh-CN' ? 1 : 0];
 }

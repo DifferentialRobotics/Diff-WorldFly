@@ -33,6 +33,7 @@
  * Drone: sticks → jerk-limited velocity setpoint → position/velocity hold
  */
 
+import { TRACKERS, useReference, cruiseAcceleration } from './tracking-controller.js';
 import { reportUserError } from './error-report.js';
 import {
     YopoTrajectoryTracker,
@@ -71,23 +72,15 @@ const FAILSAFE_HOLD_REASONS = new Set([
     'trajectory-expired',
     'collision',
 ]);
-// Navigation completion is a product-level tolerance, not the YOPO lattice
-// radio_range. The external YOPO reference uses 4 m; using radio_range (9 m)
-// here caused a vehicle travelling at 5 m/s to be declared arrived at 8.94 m.
-export const ARRIVAL_DISTANCE_M = 4.0;
-export const ARRIVAL_SETTLE_SPEED_MPS = 0.75;
-export const ARRIVAL_SETTLE_TIME_S = 0.4;
-export const TERMINAL_TRACK_MAX_SPEED_MPS = 1.5;
-export const TERMINAL_ABORT_DISTANCE_M = 5.0;
-export const TERMINAL_DECELERATION_MAX_ENTRY_SPEED_MPS = 12.0;
-export const TERMINAL_DECELERATION_DESIGN_ACCELERATION_MPS2 = 12.0;
-export const TERMINAL_DECELERATION_TIMEOUT_S = 2.5;
+// Final stop tolerance, independent of the speed-dependent brake distance.
+export const ARRIVAL_DISTANCE_M = 0.30;
+export const ARRIVAL_SETTLE_SPEED_MPS = 0.15;
+export const ARRIVAL_SETTLE_TIME_S = 0.5;
+const BRAKING_ACCEL_MPS2 = 6;
+const BRAKING_PEAK_LIMIT_MPS2 = 12;
+const HORIZONTAL_LEAD_S = 0.2;
 export const YOPO_MAX_APPLY_AGE_S = 0.25;
 export const YOPO_MAX_APPLY_AGE_FRACTION = 0.25;
-const TERMINAL_TRACK_MAX_ACCELERATION_MPS2 = 25.0;
-const TERMINAL_DECELERATION_COMMAND_LIMIT_MPS2 = 25.0;
-const TERMINAL_DECELERATION_MAX_TILT_DEG = 60.0;
-const TERMINAL_DECELERATION_ATTITUDE_RESPONSE_S = 0.075;
 const YOPO_INTAKE_ACCEPT = Object.freeze({ outcome: 'accept', reason: null });
 const YOPO_INTAKE_TERMINAL_COMMITTED = Object.freeze({
     outcome: 'ignored',
@@ -159,7 +152,8 @@ export function leveledYawFromBackward(bx, bz) {
 }
 
 export class Drone {
-    constructor() {
+    constructor(trackingMode = 'A') {
+        this.trackingMode = TRACKERS.includes(trackingMode) ? trackingMode : 'A';
         // ---- Geometry ----
         this.droneSize = 0.3;
 
@@ -253,7 +247,6 @@ export class Drone {
         // ---- Ideal controller state ----
         this._idealGoal = null;      // {x,y,z,yaw} or null
         this._navigationKind = null; // fixed | t8l-rolling | null
-        this._arrivalDistanceM = ARRIVAL_DISTANCE_M;
         this._terminalPhase = 'idle';
         this._terminalSettledTimeS = 0;
         this._terminalBrakeDistanceM = null;
@@ -262,7 +255,6 @@ export class Drone {
         this._terminalCandidate = null;
         this._terminalArrivalPending = false;
         this._terminalDecelerationElapsedS = 0;
-        this._terminalDecelerationAnchor = null;
         this._terminalPredictedStopGoalDistanceM = null;
         this._goalReached = false;
         this._goalReachedSimTimeS = null;
@@ -289,6 +281,7 @@ export class Drone {
         this._replanRequested = false;
 
         // ---- Shared ideal-controller state ----
+        this._lastCruise = null;
         this._simTimeS = 0;
         this._easyYawSetpointDeg = 0;
         this._levelYawSetpointDeg = 0;
@@ -381,6 +374,10 @@ export class Drone {
                     ? this._terminalPredictedStopGoalDistanceM
                     : null,
             terminalDecelerationElapsedS: Number(this._terminalDecelerationElapsedS || 0),
+            trackingMode: this.trackingMode,
+            referenceSplice: this._trajectory?.context?.fromRef ?? null,
+            goalBehavior: this._navigationKind === 't8l-rolling' ? 'rolling' : 'hold',
+            arrivalRadiusM: this._navigationKind === 't8l-rolling' ? null : ARRIVAL_DISTANCE_M,
             goalReached: !!this._goalReached,
             goalReachedSimTimeS: Number.isFinite(this._goalReachedSimTimeS)
                 ? this._goalReachedSimTimeS
@@ -441,7 +438,30 @@ export class Drone {
         }
     }
 
+    // Shape consecutive experimental cruise commands only. Holds, emergency
+    // responses and terminal trajectories bypass this limiter.
+    _limitCruiseAcceleration(raw, dt) {
+        const mode = this.trackingMode;
+        const target = limitVector(raw, 25);
+        if (mode !== 'D' && mode !== 'E') return target;
+        const maxRate = this.cruiseRateOverride ?? (mode === 'D' ? 75 : 120);
+        const prev = this._lastCruise;
+        if (prev?.mode === mode && Math.abs(this._simTimeS - prev.time - dt) < 1e-8) {
+            const delta = limitVector({
+                x: target.x - prev.x,
+                y: target.y - prev.y,
+                z: target.z - prev.z,
+            }, maxRate * dt);
+            target.x = prev.x + delta.x;
+            target.y = prev.y + delta.y;
+            target.z = prev.z + delta.z;
+        }
+        this._lastCruise = { ...target, time: this._simTimeS, mode };
+        return target;
+    }
+
     _latchSo3Hold(reason = 'hold', commandType = null) {
+        this._lastCruise = null;
         const yawDeg = this.flightMode === 'so3' && this._so3FixedYaw != null
             ? this._so3FixedYaw
             : this._decomposeOrientation().yawDeg;
@@ -467,7 +487,6 @@ export class Drone {
         this._terminalCandidate = null;
         this._terminalArrivalPending = false;
         this._terminalDecelerationElapsedS = 0;
-        this._terminalDecelerationAnchor = null;
         this._terminalPredictedStopGoalDistanceM = null;
         this._goalReached = false;
         this._goalReachedSimTimeS = null;
@@ -482,162 +501,22 @@ export class Drone {
         return true;
     }
 
-    _terminalStoppingEnvelope(position, velocity) {
-        if (!this._idealGoal || !position || !velocity) return null;
-        const values = [
-            position.x, position.y, position.z,
-            velocity.x, velocity.y, velocity.z,
-        ].map(Number);
-        if (!values.every(Number.isFinite)) return null;
-        const [x, y, z, vx, vy, vz] = values;
-        const speedMps = Math.hypot(vx, vy, vz);
-        const direction = speedMps > 1e-9
-            ? { x: vx / speedMps, y: vy / speedMps, z: vz / speedMps }
-            : { x: 0, y: 0, z: 0 };
-        const massKg = Math.max(0.001, this.mass / 1000);
-        const maximumThrustAccelerationMps2 = Math.max(0, this.maxThrust * G / 1000)
-            / massKg;
-        const minimumThrustCosine = Math.cos(TERMINAL_DECELERATION_MAX_TILT_DEG * DEG2RAD);
-        const supportsDeceleration = accelerationMps2 => {
-            const forceAcceleration = {
-                x: -direction.x * accelerationMps2,
-                y: G - direction.y * accelerationMps2,
-                z: -direction.z * accelerationMps2,
-            };
-            const magnitude = Math.hypot(
-                forceAcceleration.x,
-                forceAcceleration.y,
-                forceAcceleration.z,
-            );
-            return forceAcceleration.y > 0
-                && magnitude <= maximumThrustAccelerationMps2 + 1e-9
-                && forceAcceleration.y / Math.max(1e-9, magnitude)
-                    >= minimumThrustCosine - 1e-9;
-        };
-        let lowerAcceleration = 0;
-        let upperAcceleration = TERMINAL_DECELERATION_COMMAND_LIMIT_MPS2;
-        for (let iteration = 0; iteration < 48; iteration++) {
-            const middle = (lowerAcceleration + upperAcceleration) * 0.5;
-            if (supportsDeceleration(middle)) lowerAcceleration = middle;
-            else upperAcceleration = middle;
-        }
-        const availableDecelerationMps2 = lowerAcceleration;
-        const designDecelerationMps2 = Math.min(
-            TERMINAL_DECELERATION_DESIGN_ACCELERATION_MPS2,
-            availableDecelerationMps2 * 0.9,
-        );
-        const brakeDistanceM = speedMps <= 1e-9
-            ? 0
-            : designDecelerationMps2 > 1e-6
-                ? speedMps * TERMINAL_DECELERATION_ATTITUDE_RESPONSE_S
-                    + speedMps * speedMps / (2 * designDecelerationMps2)
-                : Infinity;
-        const scale = speedMps > 1e-9 ? brakeDistanceM / speedMps : 0;
-        const predictedStop = {
-            x: x + vx * scale,
-            y: y + vy * scale,
-            z: z + vz * scale,
-        };
-        const goalY = this._idealGoal.y == null ? y : this._idealGoal.y;
-        const predictedStopGoalDistanceM = Math.hypot(
-            predictedStop.x - this._idealGoal.x,
-            predictedStop.y - goalY,
-            predictedStop.z - this._idealGoal.z,
-        );
-        return {
-            speedMps,
-            brakeDistanceM,
-            availableDecelerationMps2,
-            designDecelerationMps2,
-            predictedStop: Object.freeze(predictedStop),
-            predictedStopGoalDistanceM,
-        };
-    }
-
-    _enterTerminalDeceleration() {
-        if (!this._idealGoal || !this._terminalCandidate) return false;
-        const goalY = this._idealGoal.y == null ? this.y : this._idealGoal.y;
-        const distanceM = Math.hypot(
-            this._idealGoal.x - this.x,
-            goalY - this.y,
-            this._idealGoal.z - this.z,
-        );
-        const envelope = this._terminalStoppingEnvelope(
-            { x: this.x, y: this.y, z: this.z },
-            { x: this.vx, y: this.vy, z: this.vz },
-        );
-        if (this.isColliding
-            || distanceM > this._arrivalDistanceM
-            || !envelope
-            || envelope.speedMps <= TERMINAL_TRACK_MAX_SPEED_MPS
-            || envelope.speedMps > TERMINAL_DECELERATION_MAX_ENTRY_SPEED_MPS
-            || envelope.predictedStopGoalDistanceM > TERMINAL_ABORT_DISTANCE_M) {
-            this._abortTerminalNavigation('terminal-deceleration-envelope-rejected');
-            return false;
-        }
-
-        this._terminalPhase = 'terminal-decelerating';
-        this._terminalSettledTimeS = 0;
-        this._terminalArrivalPending = false;
-        this._terminalDecelerationElapsedS = 0;
-        this._terminalBrakeDistanceM = envelope.brakeDistanceM;
-        this._terminalPredictedStopGoalDistanceM = envelope.predictedStopGoalDistanceM;
-        this._latchTerminalCurrentHold('terminal-decelerating');
-        this._terminalDecelerationAnchor = Object.freeze({ ...this._so3Hold });
-        this._replanRequested = false;
-        return true;
-    }
-
     _abortTerminalNavigation(reason) {
-        if (this._terminalPhase !== 'terminal-track'
-            && this._terminalPhase !== 'terminal-decelerating'
+        if (this._terminalPhase !== 'terminal-decelerating'
             && this._terminalPhase !== 'settling') {
             return false;
         }
         if (this._trajectory.active) this._trajectory.clear(reason);
-        this._terminalPhase = this._idealGoal ? 'approach' : 'idle';
-        this._terminalSettledTimeS = 0;
-        this._terminalBrakeDistanceM = null;
-        this._terminalEndpointGoalDistanceM = null;
-        this._terminalTrajectoryEligible = false;
-        this._terminalCandidate = null;
-        this._terminalArrivalPending = false;
-        this._terminalDecelerationElapsedS = 0;
-        this._terminalDecelerationAnchor = null;
-        this._terminalPredictedStopGoalDistanceM = null;
+        this._resetTerminalNavigation(this._idealGoal ? 'approach' : 'idle');
         this._latchSo3Hold(reason, ControlCommandType.FAILSAFE_HOLD);
         this._navigationTransitionReason = reason;
         this._replanRequested = !!this._idealGoal;
         return true;
     }
 
-    _enterTerminalSettling() {
-        if (!this._idealGoal) return false;
-        const goalY = this._idealGoal.y == null ? this.y : this._idealGoal.y;
-        const distanceM = Math.hypot(
-            this._idealGoal.x - this.x,
-            goalY - this.y,
-            this._idealGoal.z - this.z,
-        );
-        const speedMps = Math.hypot(this.vx, this.vy, this.vz);
-        if (this.isColliding
-            || distanceM > this._arrivalDistanceM
-            || speedMps > TERMINAL_TRACK_MAX_SPEED_MPS) {
-            this._abortTerminalNavigation('terminal-track-missed');
-            return false;
-        }
-        this._terminalPhase = 'settling';
-        this._terminalSettledTimeS = 0;
-        this._terminalArrivalPending = false;
-        this._terminalDecelerationElapsedS = 0;
-        this._terminalDecelerationAnchor = null;
-        this._latchTerminalCurrentHold('terminal-settling');
-        this._replanRequested = false;
-        return true;
-    }
-
     /** Set ideal goal (point-to-point, no YOPO trajectory). */
     setIdealGoal(goal) {
+        this._nextTerminalCheck = 0;
         // A goal change starts a new navigation generation.  Never keep
         // tracking a polynomial generated for the prior
         // goal while the next perception response is still in flight.
@@ -667,8 +546,7 @@ export class Drone {
     updateRollingGoal(goal) {
         const values = [goal?.x, goal?.y, goal?.z].map(Number);
         if (!values.every(Number.isFinite)) return false;
-        const terminalOwnsMotion = this._terminalPhase === 'terminal-track'
-            || this._terminalPhase === 'terminal-decelerating'
+        const terminalOwnsMotion = this._terminalPhase === 'terminal-decelerating'
             || this._terminalPhase === 'settling';
         if (terminalOwnsMotion) this._abortTerminalNavigation('rolling-goal-updated');
         this._idealGoal = { x: values[0], y: values[1], z: values[2], yaw: goal?.yaw };
@@ -688,21 +566,21 @@ export class Drone {
     }
 
     /** Cancel current waypoint without teleporting physical velocity. */
-    cancelWaypoint() {
+    cancelWaypoint(reason = 'cancelled') {
         this._idealGoal = null;
         this._navigationKind = null;
         this._clearYopoMotionState();
         this._resetTerminalNavigation('idle');
         this._replanRequested = false;
         this._latchSo3Hold('cancelled');
+        if (reason === 'repeated-contact' || reason === 'obstacle-blocked') this._so3Hold.braking = true;
         this._navigationState = 'cancelled';
         this._navigationTransitionReason = 'cancelled';
     }
 
     /** Tell perception whether a fresh rolling candidate can currently own motion. */
     getYopoTrajectoryIntakeDisposition() {
-        return this._terminalPhase === 'terminal-track'
-            || this._terminalPhase === 'terminal-decelerating'
+        return this._terminalPhase === 'terminal-decelerating'
             || this._terminalPhase === 'settling'
             || this._terminalPhase === 'arrived'
             ? YOPO_INTAKE_TERMINAL_COMMITTED
@@ -720,8 +598,7 @@ export class Drone {
         // A terminal candidate is committed through its complete remaining
         // suffix. Later responses cannot splice a different path into that
         // obstacle-sensitive final segment or replace the settling hold.
-        if (this._terminalPhase === 'terminal-track'
-            || this._terminalPhase === 'terminal-decelerating'
+        if (this._terminalPhase === 'terminal-decelerating'
             || this._terminalPhase === 'settling'
             || this._terminalPhase === 'arrived') {
             return false;
@@ -811,11 +688,10 @@ export class Drone {
         }
 
         const planningAgeS = initialTimeS;
-        // Match upstream YOPO's default plan_from_reference=False handoff:
-        // every accepted response starts a fresh full-duration Poly5 from the
-        // measured state at apply time. Capture age remains an independent
-        // freshness gate; it is not consumed as a trajectory suffix.
-        startState = {
+        // Keep the world endpoint supplied by the bridge in all experiments.
+        // Only the splice state changes. Capture age still gates acceptance.
+        const fromRef = this._trajectory.active && useReference(this.trackingMode, this, previousReference);
+        startState = fromRef ? previousReference : {
             x: this.x, y: this.y, z: this.z,
             vx: this.vx, vy: this.vy, vz: this.vz,
             ax: previousReference?.ax ?? 0,
@@ -871,6 +747,7 @@ export class Drone {
         }
         candidate.context = Object.freeze({
             ...commandContext,
+            fromRef,
             maximumApplyAgeS,
             suffixPositionErrorM: applyPositionErrorM,
             suffixVelocityErrorMps: applyVelocityErrorMps,
@@ -890,7 +767,6 @@ export class Drone {
         this._terminalBrakeDistanceM = null;
         this._terminalPredictedStopGoalDistanceM = null;
         this._terminalDecelerationElapsedS = 0;
-        this._terminalDecelerationAnchor = null;
         // 轨迹交接使用旧轨迹当前期望加速度作为新 Poly5 的初值，
         // 避免重规划边界上的加速度跳变。
         this._yopoPlanTriggered = true;  // 标记已有轨迹到达，允许到达判定
@@ -945,8 +821,7 @@ export class Drone {
         const failureReason = typeof reason === 'string' && reason.length > 0
             ? reason
             : 'trajectory-invalidated';
-        const ownsTerminalMotion = this._terminalPhase === 'terminal-track'
-            || this._terminalPhase === 'terminal-decelerating'
+        const ownsTerminalMotion = this._terminalPhase === 'terminal-decelerating'
             || this._terminalPhase === 'settling';
         const hasCommand = this._trajectory.active || ownsTerminalMotion;
         if (!hasCommand) return false;
@@ -1040,6 +915,7 @@ export class Drone {
         this.boostMultiplier = 1.0;
         this._targetX = this._spawnX; this._targetY = this._spawnY; this._targetZ = this._spawnZ;
         this._velIntX = 0; this._velIntY = 0; this._velIntZ = 0;
+        this._lastCruise = null;
         this._simTimeS = 0;
         this._easyYawSetpointDeg = 0;
         this._levelYawSetpointDeg = 0;
@@ -1119,26 +995,89 @@ export class Drone {
 
     }
 
-    /** 到达后保持最后一段 Poly5 结束时的实际位姿，不修改物理状态。 */
     _onArrival() {
         this._trajectory.clear('arrival');
-        // The hold target must be the measured position at mission completion,
-        // never an older awaiting-trajectory or failsafe anchor.  Physical
-        // velocity is intentionally left untouched so the SO3 hold controller
-        // brakes and settles the vehicle normally.
-        this._latchTerminalCurrentHold('arrival');
+        // Preserve the measured stop anchor acquired before the dwell.
+        this._goalReached = true;
+        this._goalReachedSimTimeS = this._simTimeS;
         this._terminalArrivalPending = false;
         this._replanRequested = false;
         this._yopoPlanTriggered = false;
         this._idealGoal = null;
         this._navigationKind = null;
         this._terminalPhase = 'arrived';
-        this._terminalSettledTimeS = 0;
+        this._terminalCandidate = null;
+        // Arrival can occur after deferred frame collision resolution.
+        Object.assign(this._controlDiagnostics, {
+            terminalPhase: this._terminalPhase,
+            goalReached: this._goalReached,
+            goalReachedSimTimeS: this._goalReachedSimTimeS,
+            terminalSettledTimeS: this._terminalSettledTimeS,
+        });
         this._navigationState = 'arrived';
-        this._navigationTransitionReason = 'arrival-radius-complete';
+        this._navigationTransitionReason = 'arrival-settled';
+    }
+
+    _updateGoalHold(dt, distance, goalY) {
+        const speed = Math.hypot(this.vx, this.vy, this.vz);
+        const stopped = distance <= ARRIVAL_DISTANCE_M && speed <= ARRIVAL_SETTLE_SPEED_MPS;
+        if (stopped && this._terminalPhase === 'terminal-decelerating') {
+            // The vehicle can stop just past the goal before the polynomial ends.
+            // Do not command the return portion of the curve in that case.
+            this._terminalPhase = 'settling';
+        }
+        if (this._terminalPhase === 'settling') {
+            const candidate = this._terminalCandidate;
+            if (distance > ARRIVAL_DISTANCE_M && candidate.anchored) {
+                // Drift during dwell: recheck the path before correcting.
+                this._abortTerminalNavigation('stop-drift');
+                return;
+            }
+            if (stopped && !candidate.anchored) {
+                this._latchTerminalCurrentHold('stop-in-tolerance');
+                candidate.anchored = true;
+            }
+            this._terminalSettledTimeS = stopped ? this._terminalSettledTimeS + dt : 0;
+            this._terminalArrivalPending = this._terminalSettledTimeS >= ARRIVAL_SETTLE_TIME_S;
+            return;
+        }
+        if (this._terminalPhase !== 'approach' || !this._trajectory.active
+            || this._simTimeS < this._nextTerminalCheck) return;
+
+        // Nominal braking distance + perception lag + tracking margin.
+        const brake = Math.max(5, speed ** 2 / (2 * BRAKING_ACCEL_MPS2) + 0.3 * speed + 2);
+        this._terminalBrakeDistanceM = brake;
+        if (distance > brake) return;
+        this._nextTerminalCheck = this._simTimeS + 0.15;
+        const end = [this._idealGoal.x, 0, 0, goalY, 0, 0, this._idealGoal.z, 0, 0];
+        // Average speed v/2 for a symmetric stop. For slow entries cap the
+        // duration with a rest-to-rest profile (peak acceleration ~2.9 m/s²).
+        const duration = Math.max(1, Math.min(Math.sqrt(2 * distance), 2 * distance / Math.max(speed, 1)));
+        const tracker = new YopoTrajectoryTracker();
+        const start = { x: this.x, y: this.y, z: this.z, vx: this.vx, vy: this.vy, vz: this.vz };
+        if (!tracker.install(end, duration, start).valid || tracker.maxAcceleration > BRAKING_PEAK_LIMIT_MPS2
+            || tracker.maxSpeed > Math.max(16, speed) + 1e-6) return;
+        // Never query simulator geometry to choose a braking path.
+        if (this.navigationGuard?.mode === 'vision'
+            && !(this.navigationGuard.clearance > distance + this.collisionRadius)) return;
+        this._terminalCandidate = {
+            tracker, ...tracker.metadata, endpointGoalDistanceM: 0, anchored: false,
+            context: {
+                ...this._trajectory.context, createdSimTime: this._simTimeS,
+                expirySimTime: this._simTimeS + duration,
+            },
+        };
+        this._trajectory.clear('terminal-braking');
+        this._terminalPhase = 'terminal-decelerating';
+        this._terminalEndpointGoalDistanceM = 0;
+        this._terminalTrajectoryEligible = true;
+        this._replanRequested = false;
+        this._latchTerminalCurrentHold('terminal-braking');
+        Object.assign(this._so3Hold, tracker.endpointState);
     }
 
     _updateTerminalNavigation(dt, armed) {
+        if (!armed && this._terminalCandidate?.tracker) this._abortTerminalNavigation('disarmed');
         if (!this._idealGoal
             || this.flightMode !== 'so3'
             || !armed
@@ -1158,39 +1097,16 @@ export class Drone {
             this.vx, this.vy, this.vz,
             distanceM,
         ].every(Number.isFinite)) {
-            if (this._terminalPhase === 'terminal-track') {
-                this._abortTerminalNavigation('non-finite-state');
-            }
+            this._abortTerminalNavigation('non-finite-state');
             return;
         }
 
-        if (this._terminalPhase === 'terminal-track' && this.isColliding) {
+        if (this.isColliding) {
             this._abortTerminalNavigation('collision');
             return;
         }
 
-        if (this._terminalPhase !== 'approach'
-            || this._goalReached
-            || distanceM > this._arrivalDistanceM) return;
-
-        // Mission completion is deliberately a simple product-level radius
-        // event.  It does not require a low-speed dwell, endpoint eligibility,
-        // a predicted stopping envelope, or a second distance check.  Once the
-        // measured vehicle position enters the radius, stop accepting replans
-        // and let only the already-installed short Poly5 finish, matching the
-        // reference trajectory-server relationship TRAJ -> HOVER.
-        this._goalReached = true;
-        this._goalReachedSimTimeS = this._simTimeS;
-        this._terminalPhase = 'terminal-track';
-        this._terminalSettledTimeS = 0;
-        this._terminalArrivalPending = false;
-        this._terminalCandidate = this._trajectory.active
-            ? Object.freeze({ context: this._trajectory.context })
-            : null;
-        this._terminalTrajectoryEligible = this._trajectory.active;
-        this._replanRequested = false;
-
-        if (!this._trajectory.active) this._onArrival();
+        this._updateGoalHold(dt, distanceM, goalY);
     }
 
     _finalizeTerminalArrivalAfterPhysics() {
@@ -1206,7 +1122,7 @@ export class Drone {
         );
         const speedMps = Math.hypot(this.vx, this.vy, this.vz);
         if (!this.isColliding
-            && distanceM <= this._arrivalDistanceM
+            && distanceM <= ARRIVAL_DISTANCE_M
             && speedMps <= ARRIVAL_SETTLE_SPEED_MPS) {
             this._onArrival();
         } else {
@@ -1249,9 +1165,6 @@ export class Drone {
             this._prevFlightMode = this.flightMode;
         }
 
-        // 0b. Terminal braking and arrival use actual 3-D speed plus a
-        // continuous dwell. Merely crossing the 4 m sphere at speed is never
-        // considered arrival.
         this._updateTerminalNavigation(dt, !!input.armed);
 
         // 1. Control law → updates orientation quaternion and thrustOutput
@@ -1464,8 +1377,7 @@ export class Drone {
 
     /**
      * Immutable state snapshot for one YOPO observation. The observation
-     * origin follows the active polynomial reference while Poly5 construction
-     * continues to start from the actual vehicle position and velocity.
+     * uses a frozen velocity selection, independent of later controller steps.
      */
     getYopoPlanningState() {
         const actualState = {
@@ -1487,6 +1399,7 @@ export class Drone {
                 : { x: 0, y: 0, z: 0 }),
         };
         return Object.freeze({
+            planFromReference: useReference(this.trackingMode, this, activeRef),
             actualState: Object.freeze(actualState),
             referenceState: Object.freeze(referenceState),
             simTimeS: this._simTimeS,
@@ -2314,12 +2227,14 @@ export class Drone {
         return this._so3YawSetpointDeg;
     }
 
-    _controlPositionHold(dt, commandType = ControlCommandType.POSITION_VELOCITY_HOLD, reason = null) {
+    _controlPositionHold(dt, commandType = ControlCommandType.POSITION_VELOCITY_HOLD, reason = null, ref = null) {
         if (!this._so3Hold) this._latchSo3Hold(reason || 'hold');
         const massKg = Math.max(0.001, this.mass / 1000);
         const weightN = massKg * G;
         const maxThrustN = Math.max(0, this.maxThrust * G / 1000);
-        const hold = this._so3Hold;
+        const hold = ref || this._so3Hold;
+        const velocity = { x: ref?.vx ?? 0, y: ref?.vy ?? 0, z: ref?.vz ?? 0 };
+        const feedforward = { x: ref?.ax ?? 0, y: ref?.ay ?? 0, z: ref?.az ?? 0 };
         if (hold.braking) {
             hold.x = this.x;
             hold.z = this.z;
@@ -2329,11 +2244,11 @@ export class Drone {
         // not turn a stop into a large reverse command. Keep normal hold gains.
         const brakeGain = hold.braking ? Math.min(this.so3Kv, massKg * 2.4) : this.so3Kv;
         const requestedForce = {
-            x: -this.so3Kx * (this.x - hold.x) - brakeGain * this.vx,
+            x: -this.so3Kx * (this.x - hold.x) - brakeGain * (this.vx - velocity.x) + massKg * feedforward.x,
             y: weightN
                 - this.so3KxVertical * (this.y - hold.y)
-                - this.so3KvVertical * this.vy,
-            z: -this.so3Kx * (this.z - hold.z) - brakeGain * this.vz,
+                - this.so3KvVertical * (this.vy - velocity.y) + massKg * feedforward.y,
+            z: -this.so3Kx * (this.z - hold.z) - brakeGain * (this.vz - velocity.z) + massKg * feedforward.z,
         };
         const tiltLimited = limitTiltPreservingGravity(
             requestedForce.x,
@@ -2362,7 +2277,7 @@ export class Drone {
         ) > 1e-4;
         const verticalSaturated = Math.abs(limitedAcceleration.y - acceleration.y) > 1e-4;
         const yawDeg = this._isYawLockEnabled()
-            ? (this._so3FixedYaw ?? hold.yawDeg)
+            ? (this._so3FixedYaw ?? this._so3Hold.yawDeg)
             : this._so3YawSetpointDeg;
         const attitude = this._applyForceAttitude(
             dt,
@@ -2378,27 +2293,27 @@ export class Drone {
         this.boostActive = false;
         this.boostMultiplier = 1;
         this.effectiveMaxSpeed = this.so3CruiseMps;
-        this.commandedGroundSpeed = 0;
+        this.commandedGroundSpeed = Math.hypot(velocity.x, velocity.z);
         this.targetGroundSpeed = 0;
         this.pilotGroundSpeedCommand = 0;
         const terminalCandidate = this._terminalCandidate;
         const terminalContext = terminalCandidate?.context;
         this._setControlDiagnostics({
             commandType,
-            source: commandType === ControlCommandType.FAILSAFE_HOLD ? 'failsafe' : 'yopo-hold',
+            source: ref ? 'goal-braking' : commandType === ControlCommandType.FAILSAFE_HOLD ? 'failsafe' : 'yopo-hold',
             generation: terminalContext?.generation ?? null,
             planningFrameId: terminalContext?.frameId ?? terminalContext?.planningFrameId ?? null,
             planningRequestId: terminalContext?.requestId ?? terminalContext?.planningRequestId ?? null,
             selectedCandidateId: terminalContext?.selectedCandidateId ?? null,
             createdSimTime: terminalContext?.createdSimTime ?? this._simTimeS,
             expirySimTime: terminalContext?.expirySimTime ?? null,
-            referenceState: {
+            referenceState: ref || {
                 x: hold.x, y: hold.y, z: hold.z,
                 vx: 0, vy: 0, vz: 0,
                 ax: 0, ay: 0, az: 0,
             },
-            referenceVelocity: { x: 0, y: 0, z: 0 },
-            referenceAcceleration: { x: 0, y: 0, z: 0 },
+            referenceVelocity: velocity,
+            referenceAcceleration: feedforward,
             rawAcceleration: acceleration,
             limitedAcceleration,
             requestedForce,
@@ -2427,149 +2342,7 @@ export class Drone {
         });
     }
 
-    _controlTerminalDeceleration(dt) {
-        const anchor = this._terminalDecelerationAnchor || this._so3Hold;
-        if (!anchor) {
-            this._abortTerminalNavigation('terminal-deceleration-anchor-missing');
-            this._controlPositionHold(
-                dt,
-                ControlCommandType.FAILSAFE_HOLD,
-                'terminal-deceleration-anchor-missing',
-            );
-            return;
-        }
-
-        // This is a zero-velocity hold around the actual Poly5 endpoint, not a
-        // position command toward the navigation goal. Consequently the first
-        // braking force always opposes the terminal tangent and cannot create a
-        // new straight chord through an obstacle that the planner went around.
-        const rawAcceleration = {
-            x: -this.so3Kx * (this.x - anchor.x) - this.so3Kv * this.vx,
-            y: -this.so3KxVertical * (this.y - anchor.y) - this.so3KvVertical * this.vy,
-            z: -this.so3Kx * (this.z - anchor.z) - this.so3Kv * this.vz,
-        };
-        if (![rawAcceleration.x, rawAcceleration.y, rawAcceleration.z].every(Number.isFinite)) {
-            this._abortTerminalNavigation('non-finite-command');
-            this._controlPositionHold(dt, ControlCommandType.FAILSAFE_HOLD, 'non-finite-command');
-            return;
-        }
-        const limitedAcceleration = limitVector(
-            rawAcceleration,
-            TERMINAL_DECELERATION_COMMAND_LIMIT_MPS2,
-        );
-        const massKg = Math.max(0.001, this.mass / 1000);
-        const weightN = massKg * G;
-        const maxThrustN = Math.max(0, this.maxThrust * G / 1000);
-        const requestedForce = {
-            x: massKg * limitedAcceleration.x,
-            y: massKg * (G + limitedAcceleration.y),
-            z: massKg * limitedAcceleration.z,
-        };
-        const tiltLimited = limitTiltPreservingGravity(
-            requestedForce.x,
-            requestedForce.y,
-            requestedForce.z,
-            weightN,
-            TERMINAL_DECELERATION_MAX_TILT_DEG,
-        );
-        const allocation = capDirectForce(tiltLimited, maxThrustN);
-        const producedAcceleration = {
-            x: allocation.force.x / massKg,
-            y: allocation.force.y / massKg - G,
-            z: allocation.force.z / massKg,
-        };
-        const horizontalSaturated = Math.hypot(
-            producedAcceleration.x - rawAcceleration.x,
-            producedAcceleration.z - rawAcceleration.z,
-        ) > 1e-4;
-        const verticalSaturated = Math.abs(
-            producedAcceleration.y - rawAcceleration.y,
-        ) > 1e-4;
-        const yawDeg = this._isYawLockEnabled()
-            ? (this._so3FixedYaw ?? anchor.yawDeg)
-            : this._so3YawSetpointDeg;
-        const attitude = this._applyForceAttitude(
-            dt,
-            allocation.force,
-            yawDeg * DEG2RAD,
-            maxThrustN,
-            { roll: 220, pitch: 220, yaw: 120 },
-            {
-                gains: { roll: 8, pitch: 8, yaw: 2.8 },
-                yawWeight: 0.4,
-                rateBandwidth: 30,
-            },
-        );
-        const tiltDeg = Math.atan2(
-            Math.hypot(allocation.force.x, allocation.force.z),
-            Math.max(1e-9, allocation.force.y),
-        ) * RAD2DEG;
-        this.boostActive = false;
-        this.boostMultiplier = 1;
-        this.effectiveMaxSpeed = this.so3CruiseMps;
-        this.commandedGroundSpeed = 0;
-        this.targetGroundSpeed = 0;
-        this.pilotGroundSpeedCommand = 0;
-
-        const terminalCandidate = this._terminalCandidate;
-        const context = terminalCandidate?.context;
-        this._setControlDiagnostics({
-            commandType: ControlCommandType.POSITION_VELOCITY_HOLD,
-            source: 'terminal-deceleration',
-            generation: context?.generation ?? null,
-            planningFrameId: context?.frameId ?? context?.planningFrameId ?? null,
-            planningRequestId: context?.requestId ?? context?.planningRequestId ?? null,
-            selectedCandidateId: context?.selectedCandidateId ?? null,
-            createdSimTime: context?.createdSimTime ?? this._simTimeS,
-            expirySimTime: context?.expirySimTime ?? null,
-            referenceState: {
-                x: anchor.x, y: anchor.y, z: anchor.z,
-                vx: 0, vy: 0, vz: 0,
-                ax: 0, ay: 0, az: 0,
-            },
-            referenceVelocity: { x: 0, y: 0, z: 0 },
-            referenceAcceleration: { ...rawAcceleration },
-            rawAcceleration,
-            limitedAcceleration: producedAcceleration,
-            requestedForce,
-            allocatedForce: allocation.force,
-            tiltDeg,
-            saturation: {
-                horizontal: horizontalSaturated,
-                vertical: verticalSaturated,
-                direct: allocation.saturated || horizontalSaturated || verticalSaturated,
-            },
-            antiWindup: { horizontal: false, vertical: false },
-            forceProjectionRatio: attitude.forceProjectionRatio,
-            projectionRatio: attitude.forceProjectionRatio,
-            trajectoryAgeS: null,
-            trajectoryApplyPositionErrorM: terminalCandidate?.suffixPositionErrorM
-                ?? this._trajectoryApplyPositionErrorM,
-            trajectoryApplyVelocityErrorMps: terminalCandidate?.suffixVelocityErrorMps
-                ?? this._trajectoryApplyVelocityErrorMps,
-            poly5PeakSpeedMps: terminalCandidate?.maxSpeedMps ?? null,
-            poly5PeakAccelerationMps2: terminalCandidate?.maxAccelerationMps2 ?? null,
-            trajectoryEndpointState: terminalCandidate?.endpointState ?? null,
-            trajectoryEndpointGoalDistanceM: terminalCandidate?.endpointGoalDistanceM
-                ?? this._terminalEndpointGoalDistanceM,
-            terminalTrajectoryEligible: true,
-            fallbackReason: null,
-        });
-    }
-
     _handleExpiredYopoTrajectory(dt) {
-        if (this._terminalPhase === 'terminal-track') {
-            // Entering the arrival radius already completed the mission.  The
-            // installed short segment has now finished, so hold the measured
-            // endpoint and stop planning without any extra terminal gate.
-            this._onArrival();
-            this._controlPositionHold(
-                dt,
-                ControlCommandType.POSITION_VELOCITY_HOLD,
-                'arrival-hold',
-            );
-            return;
-        }
         this._latchSo3Hold('trajectory-expired');
         this._navigationTransitionReason = 'trajectory-expired';
         this._replanRequested = true;
@@ -2584,6 +2357,17 @@ export class Drone {
         this.boostActive = false;
         this.boostMultiplier = 1;
         const context = this._trajectory.context;
+        const stop = this._terminalCandidate?.tracker;
+        if (stop && this._terminalPhase === 'terminal-decelerating') {
+            this._terminalDecelerationElapsedS = Math.min(stop.duration, this._terminalDecelerationElapsedS + dt);
+            const ref = stop.referenceAt(this._terminalDecelerationElapsedS);
+            // Lead acceleration only to compensate for attitude response lag.
+            const lead = stop.referenceAt(this._terminalDecelerationElapsedS + HORIZONTAL_LEAD_S);
+            this._controlPositionHold(dt, ControlCommandType.POSITION_VELOCITY_HOLD, null,
+                { ...ref, ax: lead.ax, az: lead.az });
+            if (this._terminalDecelerationElapsedS >= stop.duration) this._terminalPhase = 'settling';
+            return;
+        }
         // Tracker time normally advances one-for-one with simulation time.
         // The absolute envelope also prevents an old command from resuming if
         // tracking was paused while disarmed.
@@ -2608,10 +2392,6 @@ export class Drone {
                 this._handleExpiredYopoTrajectory(dt);
                 return;
             }
-            if (this._terminalPhase === 'terminal-decelerating') {
-                this._controlTerminalDeceleration(dt);
-                return;
-            }
             const terminalReason = this._terminalPhase === 'settling'
                 ? 'terminal-settling'
                 : null;
@@ -2624,7 +2404,10 @@ export class Drone {
         }
 
         const reference = step.reference;
-        const rawAcceleration = { x: reference.ax, y: reference.ay, z: reference.az };
+        const rawAcceleration = cruiseAcceleration(
+            this.trackingMode, this, this._trajectory, reference,
+            0.5 * AIR_DENSITY * this.dragCd * this.dragArea / Math.max(0.001, this.mass / 1000), G,
+        );
         if (![rawAcceleration.x, rawAcceleration.y, rawAcceleration.z].every(Number.isFinite)) {
             if (!this._abortTerminalNavigation('non-finite-command')) {
                 this._trajectory.clear('non-finite-acceleration');
@@ -2635,7 +2418,8 @@ export class Drone {
             return;
         }
 
-        const limitedAcceleration = limitVector(rawAcceleration, 25);
+        const guarded = this.navigationGuard?.constrain(rawAcceleration, this) ?? rawAcceleration;
+        const limitedAcceleration = this._limitCruiseAcceleration(guarded, dt);
         const massKg = Math.max(0.001, this.mass / 1000);
         const weightN = massKg * G;
         const maxThrustN = Math.max(0, this.maxThrust * G / 1000);

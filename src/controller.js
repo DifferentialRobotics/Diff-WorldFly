@@ -408,13 +408,14 @@ export class Controller {
         // Reset is keyboard-only (R key); it has no gamepad/HID binding, so it is
         // not tracked in these per-frame button-state objects.
         this._gpButtons     = { arm: false, modeSwitch: false };
-        this._prevKbButtons = { arm: false, reset: false, modeSwitch: false };
+        this._prevKbButtons = { arm: false, modeSwitch: false };
         this._prevGpButtons = { arm: false, modeSwitch: false };
         this._prevRcArmPosition = null;
         this._prevRcModePosition = null;
 
         // Keyboard state
         this._keysDown = new Set();
+        this._pendingReset = false;
 
         // Listen mode (axes)
         this._listenAction = null;
@@ -756,7 +757,6 @@ export class Controller {
         // can never accidentally toggle the flight mode — the user must use
         // the dropdown (mouse / arrow keys) in that case.
         const kbArm = this._keysDown.has('Space');
-        const kbReset = this._keysDown.has('KeyR');
         const kbModeSwitch = this._keysDown.has('KeyM') && !this.isSettingsOpen();
 
         // Clamp axes
@@ -769,7 +769,7 @@ export class Controller {
         const gpArmRising    = this._gpButtons.arm        && !this._prevGpButtons.arm;
         const gpModeRising   = this._gpButtons.modeSwitch && !this._prevGpButtons.modeSwitch;
         const kbArmRising    = kbArm        && !this._prevKbButtons.arm;
-        const kbResetRising  = kbReset      && !this._prevKbButtons.reset;
+        const kbResetRising  = this.consumeResetPress();
         const kbModeRising   = kbModeSwitch && !this._prevKbButtons.modeSwitch;
 
         // Suppress switch transitions on the first valid frame after connect
@@ -865,7 +865,6 @@ export class Controller {
         this._prevRcArmPosition        = radioArmPosition;
         this._prevRcModePosition       = radioModePosition;
         this._prevKbButtons.arm        = kbArm;
-        this._prevKbButtons.reset      = kbReset;
         this._prevKbButtons.modeSwitch = kbModeSwitch;
 
         const t8lFailsafeTriggered = this._t8lFailsafePending;
@@ -1438,6 +1437,13 @@ export class Controller {
         return null;
     }
 
+    // A quick tap can begin and end between two rendered frames.
+    consumeResetPress() {
+        const pressed = this._pendingReset === true;
+        this._pendingReset = false;
+        return pressed;
+    }
+
     _setupKeyboard() {
         window.addEventListener('keydown', (e) => {
             if (e.code === 'Tab') {
@@ -1453,6 +1459,7 @@ export class Controller {
             }
             if (this.isSettingsOpen() || e.target?.closest?.('input, textarea, select, [contenteditable]')) return;
             if (e.repeat && !this._keysDown.has(e.code)) return;
+            if (e.code === 'KeyR' && !e.repeat) this._pendingReset = true;
             this._keysDown.add(e.code);
         });
         window.addEventListener('keyup', (e) => {
@@ -1461,6 +1468,7 @@ export class Controller {
         // Clear keys on blur
         window.addEventListener('blur', () => {
             this._keysDown.clear();
+            this._pendingReset = false;
         });
     }
 
@@ -1772,6 +1780,7 @@ export class Controller {
     _toggleSettings() {
         const panel = document.getElementById('settings-panel');
         this._keysDown.clear();
+        this._pendingReset = false;
         panel.classList.toggle('visible');
         window.dispatchEvent(new Event('flight-input-reset'));
     }

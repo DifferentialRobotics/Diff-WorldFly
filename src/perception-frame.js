@@ -76,6 +76,7 @@ export class PerceptionFrame {
         frameId,
         capturedAt,
         captureSimTimeS = null,
+        planFromReference = false,
         transform,
         rgb,
         actualState,
@@ -96,6 +97,7 @@ export class PerceptionFrame {
         if (!rgb) throw new TypeError('rgb is required');
 
         this.frameId = id;
+        this.planFromReference = planFromReference === true;
         this.capturedAt = finiteNumber(capturedAt, 'capturedAt');
         this.captureSimTimeS = captureSimTimeS == null
             ? null
@@ -150,7 +152,7 @@ export class PerceptionFrame {
         return Object.freeze({
             actualPosition: this.actualState.position,
             referencePosition: this.referenceState.position,
-            velocity: this.actualState.velocity,
+            velocity: this.planFromReference ? this.referenceState.velocity : this.actualState.velocity,
             acceleration: this.referenceState.acceleration,
             goal: frozenGoal,
             yaw: this.yaw,
@@ -161,6 +163,7 @@ export class PerceptionFrame {
 export function normalizePlanningState(state, yawFallback = 0) {
     if (state?.actualState?.position) {
         return Object.freeze({
+            planFromReference: state.planFromReference === true,
             actualState: freezeState(state.actualState, 'actualState'),
             referenceState: freezeState(state.referenceState || state.actualState, 'referenceState', true),
             yaw: finiteNumber(state.yaw ?? yawFallback, 'yaw'),

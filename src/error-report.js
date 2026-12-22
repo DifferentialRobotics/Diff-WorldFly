@@ -1,3 +1,5 @@
+import { t } from './ui-language.js';
+
 const lastShownByKey = new Map();
 const ERROR_BANNER_DISPLAY_MS = 5000;
 
@@ -53,7 +55,8 @@ export function formatError(error) {
 export function reportUserError(context, error, options = {}) {
     const message = formatError(error);
     const safeContext = redactSensitiveUrls(context || '');
-    const title = safeContext ? `${safeContext}: ${message}` : message;
+    const separator = globalThis.document?.documentElement?.lang === 'zh-CN' ? '：' : ': ';
+    const title = safeContext ? `${t(safeContext)}${separator}${t(message)}` : t(message);
     const key = redactSensitiveUrls(options.key || title);
     const intervalMs = Number.isFinite(options.intervalMs) ? options.intervalMs : 3000;
     const now = performance.now ? performance.now() : Date.now();

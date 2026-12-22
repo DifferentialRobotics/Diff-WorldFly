@@ -36,7 +36,7 @@ class FakeContext2D {
         return { data: new Uint8ClampedArray(width * height * 4) };
     }
     getImageData(_x, _y, width, height) {
-        return { data: new Uint8ClampedArray(width * height * 4) };
+        return { data: new Uint8ClampedArray(width * height * 4).fill(128) };
     }
     createLinearGradient() { return { addColorStop() {} }; }
 }
@@ -82,7 +82,7 @@ globalThis.window = {
     clearTimeout: globalThis.clearTimeout.bind(globalThis),
 };
 
-const { PanoramaSensor, decodeDepthImageSource } = await import('../src/panorama-sensor.js?depth-state-test');
+const { PanoramaSensor, decodeDepthImageSource, nearBlackPanorama } = await import('../src/panorama-sensor.js?depth-state-test');
 const DEPTH_JPEG = 'data:image/jpeg;base64,AA==';
 const RELATIVE_POLAR_SCAN = Object.freeze({
     schema_version: 1,
@@ -2487,3 +2487,9 @@ for (const transition of ['profile-switch', 'goal-set']) {
 }
 
 console.log('Panorama depth state tests: all passed');
+
+const pixels = new Uint8ClampedArray(100 * 4);
+for (let i = 3; i < pixels.length; i += 4) pixels[i] = 255;
+assert.equal(nearBlackPanorama(pixels), true);
+for (let i = 0; i < 5; ++i) pixels[4*i] = 16;
+assert.equal(nearBlackPanorama(pixels), false);

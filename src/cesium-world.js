@@ -497,6 +497,10 @@ export class CesiumWorld {
         this.viewer = null;
         this.tileset = null;
         this.ready = false;
+        const demo = demoPerformance.config.profile === 'demo30';
+        this.skipCollisionOverlays = urlNumber('skipCollisionOverlays', demo ? 1 : 0) === 1;
+        this.scheduleFlightView = urlNumber('scheduleFlightView', 0) === 1;
+        this.scheduledRendering = false;
         this._panoramaViewer = null;
         this._panoramaContainer = null;
         this._panoramaInitPromise = null;
@@ -985,6 +989,7 @@ export class CesiumWorld {
     }
 
     _sampleLoadedCoverage(centerLocal, radius, spacing) {
+        this._cameraGround = null;
         this._heightSampleCache.clear();
         const samples = this._buildPreloadTargets(radius, spacing, 80);
         let loaded = 0;
@@ -1008,6 +1013,7 @@ export class CesiumWorld {
     }
 
     _sampleLoadedCorridor(startLocal, endLocal, options = {}) {
+        this._cameraGround = null;
         this._heightSampleCache.clear();
         const spacing = clampNumber(options.spacing, 10, 100, 30);
         const halfWidth = clampNumber(options.halfWidth, 0, 120, 35);
@@ -1295,11 +1301,13 @@ export class CesiumWorld {
         this.viewer = null;
         this.tileset = null;
         this.ready = false;
+        this._cameraGround = null;
         this._heightSampleCache.clear();
     }
 
     setOrigin(cartographic) {
         const Cesium = this.Cesium || requireCesium();
+        this._cameraGround = null;
         this._heightSampleCache.clear();
         this.originCartographic = new Cesium.Cartographic(
             cartographic.longitude,
@@ -1690,6 +1698,45 @@ export class CesiumWorld {
         this.viewer.scene.requestRender();
     }
 
+    // Cesium may drill through excluded entities by repeating the GPU pick.
+    // Skip the overlay collection only when every entity is already excluded.
+    withCollisionGeometry(query) {
+        const viewer = this.viewer;
+        const overlays = viewer?.dataSourceDisplay?.defaultDataSource?._primitives;
+        const entities = viewer?.entities?.values;
+        if (!this.skipCollisionOverlays || !overlays?.show || !entities?.length) return query();
+        const excluded = this._collisionExclusions();
+        if (!entities.every(entity => excluded.includes(entity))) return query();
+        overlays.show = false;
+        try {
+            return query();
+        } finally {
+            overlays.show = true;
+        }
+    }
+
+    setScheduledRendering(enabled) {
+        if (this.scheduledRendering === enabled) return;
+        this.scheduledRendering = enabled;
+        this.viewer.useDefaultRenderLoop = !enabled;
+        this._lastFlightRender = null;
+    }
+
+    renderFlightFrame(now) {
+        if (!this.scheduledRendering) return;
+        const interval = 1000 / demoPerformance.config.targetFps;
+        const elapsed = this._lastFlightRender == null ? interval : now - this._lastFlightRender;
+        if (elapsed < interval - 0.1) return;
+        this._lastFlightRender = now - (elapsed < interval ? 0 : elapsed % interval);
+        try {
+            this.viewer.resize();
+            this.viewer.render();
+        } catch (error) {
+            this.setScheduledRendering(false);
+            throw error;
+        }
+    }
+
     _collisionExclusions() {
         const excluded = [];
         if (this.spawnMarker) excluded.push(this.spawnMarker);
@@ -1827,7 +1874,7 @@ export class CesiumWorld {
         if (firstKey !== undefined) this._heightSampleCache.delete(firstKey);
     }
 
-    pickLocalRay(originLocal, directionLocal, maxDistance, queryStatus = null) {
+    pickLocalRay(originLocal, directionLocal, maxDistance, queryStatus = null, width = 0.1) {
         if (queryStatus && typeof queryStatus === 'object') queryStatus.completed = false;
         if (!this.viewer || !this.ready) return null;
         const Cesium = this.Cesium;
@@ -1854,7 +1901,7 @@ export class CesiumWorld {
 
         let hit;
         try {
-            hit = scene.pickFromRay(ray, this._collisionExclusions());
+            hit = scene.pickFromRay(ray, this._collisionExclusions(), width);
             if (queryStatus && typeof queryStatus === 'object') queryStatus.completed = true;
         } catch (error) {
             reportUserError('Scene pickFromRay failed during collision query', error, {
@@ -1942,7 +1989,19 @@ export class CesiumWorld {
             y: transform.position.y + offset.y,
             z: transform.position.z + offset.z,
         };
-        const cameraSurfaceY = this.sampleHeightAtLocal(cameraLocal.x, cameraLocal.z, 0.8);
+        // Reuse only the chase-camera sample high above the last known surface.
+        // Vehicle sweep and neighborhood queries retain their original cadence.
+        const ground = this._cameraGround;
+        const now = performance.now();
+        if (!ground || !Number.isFinite(ground.y) || now - ground.time > HEIGHT_CACHE_TTL_MS
+            || cameraLocal.y - ground.y < 12
+            || Math.hypot(cameraLocal.x - ground.x, cameraLocal.z - ground.z) > 2) {
+            this._cameraGround = {
+                x: cameraLocal.x, z: cameraLocal.z, time: now,
+                y: this.sampleHeightAtLocal(cameraLocal.x, cameraLocal.z, 0.8),
+            };
+        }
+        const cameraSurfaceY = this._cameraGround.y;
         if (Number.isFinite(cameraSurfaceY)) {
             cameraLocal.y = Math.max(cameraLocal.y, cameraSurfaceY + 4.0);
         }
@@ -2297,7 +2356,7 @@ export class CesiumWorld {
             scheduler_yield: schedulerMs,
             total: performance.now() - totalStartedAt,
         });
-        const trackTileReadiness = !captureAnyway;
+        // Live captures sample readiness without waiting for the network.
         const faceTileReadiness = [];
         let capturedFaces = 0;
         const captureRevision = Number.isSafeInteger(this._panoramaCaptureRevision)
@@ -2373,7 +2432,7 @@ export class CesiumWorld {
                     sceneRenderMs += performance.now() - sceneRenderStartedAt;
                 }
                 let faceTilesReady = true;
-                if (trackTileReadiness && tileTimeoutMs > 0) {
+                if (!captureAnyway && tileTimeoutMs > 0) {
                     const tileWaitStartedAt = performance.now();
                     const waitRenderTimings = { renderMs: 0, renderCount: 0 };
                     faceTilesReady = await this.waitForTilesIdle(
@@ -2403,19 +2462,17 @@ export class CesiumWorld {
                             timings_ms: captureTimings(),
                         };
                     }
-                } else if (trackTileReadiness) {
+                } else {
                     faceTilesReady = !!captureTileset && captureTileset.tilesLoaded === true;
                 }
                 const faceUploadStartedAt = performance.now();
                 projector.updateFace(faceDef.name, viewer.scene.canvas);
                 faceUploadMs += performance.now() - faceUploadStartedAt;
                 capturedFaces++;
-                if (trackTileReadiness) {
-                    faceTileReadiness.push(Object.freeze({
-                        face: faceDef.name,
-                        readyWhenCopied: faceTilesReady,
-                    }));
-                }
+                faceTileReadiness.push(Object.freeze({
+                    face: faceDef.name,
+                    readyWhenCopied: faceTilesReady,
+                }));
 
                 if ((faceIndex + 1) % facesPerSlice === 0 && faceIndex + 1 < PANORAMA_FACE_DEFS.length) {
                     const yieldStartedAt = performance.now();
@@ -2430,7 +2487,7 @@ export class CesiumWorld {
             projectMs = performance.now() - projectStartedAt;
             const complete = !!canvas
                 && capturedFaces === PANORAMA_FACE_DEFS.length;
-            const readiness = trackTileReadiness ? readinessSnapshot(complete) : null;
+            const readiness = readinessSnapshot(complete);
             if (canvas && viewer === this._panoramaViewer && captureTileset === this._panoramaTileset
                 && captureRevision > (this._lastCompletedPanoramaCapture?.revision || 0)) {
                 this._lastCompletedPanoramaCapture = Object.freeze({
@@ -2446,7 +2503,7 @@ export class CesiumWorld {
                     faceSize,
                     verticalFovDeg,
                     complete,
-                    ready: readiness ? readiness.allFacesTileReady : complete,
+                    ready: captureAnyway ? complete : readiness.allFacesTileReady,
                     faceTileReadiness: readiness?.faceTileReadiness || Object.freeze([]),
                     readyFaces: readiness?.readyFaces ?? (complete ? PANORAMA_FACE_DEFS.length : 0),
                     allFacesTileReady: readiness?.allFacesTileReady ?? null,
@@ -2460,8 +2517,8 @@ export class CesiumWorld {
             return {
                 canvas,
                 complete,
-                ready: readiness ? readiness.allFacesTileReady : complete,
-                ...(readiness || {}),
+                ready: captureAnyway ? complete : readiness.allFacesTileReady,
+                ...readiness,
                 faces: PANORAMA_FACE_DEFS.length,
                 timings_ms: captureTimings(),
             };

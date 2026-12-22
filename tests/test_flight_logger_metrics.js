@@ -35,7 +35,7 @@ const logger = new FlightLogger();
 logger.start(
     { x: 10, y: 20, z: 30 },
     20,
-    { goalId: 'goal-1', generation: 1 },
+    { goalId: 'goal-1', generation: 1, skipCollisionOverlays: true, scheduledRendering: false },
 );
 logger.recordPerception({
     frameId: 1, goalId: 'goal-1', generation: 1,
@@ -143,11 +143,18 @@ const schedule = {
 logger.record(drone, 0, 20, 0, schedule);
 await new Promise(resolve => setTimeout(resolve, 2));
 logger.record(drone, 0, 20, 0, schedule);
+logger.recordRadar(true, true, true);
+logger.recordRadar(true, true, false);
+logger.recordRadar(true, false, false);
+logger.recordRadar(false, false, false);
 logger.stop(false);
 
 const log = JSON.parse(await downloadedBlob.text());
 assert.equal(log.endDistanceM, 31.62);
 assert.equal(log.endSpeedMps, 0);
+assert.deepEqual(log.perf.flightSchedule, {skipCollisionOverlays:true, scheduledRendering:false});
+assert.deepEqual(log.perf.radarDraws, {fresh:1, fading:1, expired:1, waiting:1});
+assert.equal(log.perf.rollingPlanningHz, null, 'a single frame has no interval');
 assert.equal(log.perf.uniquePlanningFrames, 1, 'duplicate applies for one frame count once');
 assert.equal(log.perf.planningIgnoredFrames, 1);
 assert.equal(log.perf.planningRejectedFrames, 1);
@@ -242,6 +249,17 @@ for (const secret of [
 }
 assert.equal(loggedUrl.searchParams.has('da360Url'), false);
 assert.equal(loggedUrl.searchParams.has('unreviewedField'), false);
+
+const rolling = new FlightLogger();
+rolling.start({ x: 10, y: 20, z: 0 }, 20, { goalId: 'g', generation: 1 });
+for (const frameId of [1, 2, 2, 3]) {
+    rolling.recordPerception({
+        frameId, goalId: 'g', generation: 1, mode: 'planning', outcome: 'applied',
+        planningAuthorized: true, trajectoryApplied: true, trajectoryAppliedAtMs: 200 * frameId,
+    });
+}
+rolling.stop(true);
+assert.equal(JSON.parse(await downloadedBlob.text()).perf.rollingPlanningHz, 5);
 
 const sessionLogger = new FlightLogger();
 sessionLogger.start({ x: 0, y: 20, z: 0 }, 20, { collisionSequence: 3 });

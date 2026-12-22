@@ -23,7 +23,8 @@
  * from the original simulator.
  */
 
-import { setupLanguage, progressText, t } from './ui-language.js';
+import { NavigationGuard } from './navigation-guard.js';
+import { setupLanguage, progressText, t, waypointWarning } from './ui-language.js';
 import { CesiumWorld } from './cesium-world.js?v=20260817-final-goal-clearance-a1';
 import {
     clearCesiumIonToken,
@@ -267,6 +268,20 @@ function describeCoverageGaps(coverage, referenceLocal = { x: 0, z: 0 }) {
 }
 
 let lateFrame = null;
+let guardWarningUntil = 0;
+let rejectedWaypoint = null;
+
+function showWaypointWarning(reason) {
+    rejectedWaypoint = { reason, until: performance.now() + 5000 };
+    // Rejections occur before the flight logger starts. Keep only time and
+    // reason in this tab, without coordinates, URLs or credentials.
+    try {
+        sessionStorage.setItem('diff-last-waypoint-rejection', JSON.stringify({
+            reason, time: new Date().toISOString(),
+        }));
+    } catch { /* Storage may be disabled. */ }
+}
+
 function updatePanoramaReadinessIndicator() {
     const el = document.getElementById('panorama-rgb-readiness');
     if (!el) return;
@@ -278,10 +293,14 @@ function updatePanoramaReadinessIndicator() {
             && state.generation === lateFrame.generation && !state.planningPaused
             && lateFrame.count >= 3 && performance.now() - lateFrame.seenAt < 1800
             && drone && Math.hypot(drone.vx, drone.vy, drone.vz) < 0.5;
-        warning.hidden = !late || mode !== 'flight' || document.getElementById('clean-mode-toggle')?.checked;
+        const blocked = performance.now() < guardWarningUntil;
+        const rejected = rejectedWaypoint && performance.now() < rejectedWaypoint.until;
+        warning.hidden = (!late && !blocked && !rejected) || mode !== 'flight' || document.getElementById('clean-mode-toggle')?.checked;
         if (!warning.hidden) {
-            const reason = lateFrame.fetchStarted ? 'Planning frame expired' : 'Frame expired before inference';
-            const text = `${t(reason)} (${Math.round(lateFrame.frameAgeMs)} ms) · ${t('C to cancel')}`;
+            const reason = lateFrame?.fetchStarted ? 'Planning frame expired' : 'Frame expired before inference';
+            const text = rejected ? waypointWarning(rejectedWaypoint.reason)
+                : blocked ? t('Flight blocked · Holding position · Choose another waypoint')
+                : `${t(reason)} (${Math.round(lateFrame.frameAgeMs)} ms) · ${t('C to cancel')}`;
             if (warning.textContent !== text) warning.textContent = text;
         }
     }
@@ -296,7 +315,15 @@ function updatePanoramaReadinessIndicator() {
     let displayState;
     let label;
     let title;
-    if (state?.rgbFrameComplete === true) {
+    if (panoramaSensor?.darkPanorama) {
+        displayState = 'partial';
+        label = t('RGB too dark');
+        title = t('Panorama too dark · Wait for tiles before setting a waypoint');
+    } else if (state?.rgbFrameComplete && !state.rgbTilesReady) {
+        displayState = 'partial';
+        label = `RGB REFINING ${state.rgbReadyFaces}/${totalFaces}`;
+        title = 'All views captured. Waiting for map detail.';
+    } else if (state?.rgbFrameComplete === true) {
         displayState = 'ready';
         label = `RGB READY ${capturedFaces}/${totalFaces}`;
         title = 'A complete six-face RGB panorama is available to DA360.';
@@ -404,11 +431,16 @@ function initSubsystems() {
     }
 
     controller = new Controller();
-    drone = new Drone();
+    drone = new Drone(new URLSearchParams(location.search).get('trackingMode'));
     window.__drone = drone;  // debug: inspect mass/thrust from console
     hud = new HUD();
     osd = new OSD('osd-canvas');
     panoramaSensor = new PanoramaSensor();
+    panoramaSensor.dapPreview = document.getElementById('depth-model')?.value === 'dap';
+    if (panoramaSensor.dapPreview) {
+        document.getElementById('depth-model-label').textContent = t('DAP · Near white · 20 m dark');
+        document.querySelector('.depth-legend').style.display = 'none';
+    }
     window.__getPerceptionFrame = () => panoramaSensor?.getLatestPerceptionFrame?.() || null;
     window.__setPanoramaCaptureProfile = (profile) => {
         if (!panoramaSensor) throw new Error('panorama sensor is not ready');
@@ -721,6 +753,15 @@ let goalAltitudeOverride = null;
 // active height first, then validate the same final 3D goal for both inputs.
 function tryBeginFixedGoal(horizontal, options = {}) {
     if (!world || !drone) return false;
+    if (panoramaSensor?.dapPreview) {
+        showWaypointWarning('preview-only');
+        return false;
+    }
+
+    if (panoramaSensor?.darkPanorama) {
+        showWaypointWarning('panorama-too-dark');
+        return false;
+    }
 
     const altY = goalAltitudeOverride != null ? goalAltitudeOverride : drone.y;
     const goal = {
@@ -734,10 +775,7 @@ function tryBeginFixedGoal(horizontal, options = {}) {
     const logLabel = options.logLabel || 'goal';
     if (!placement.valid) {
         console.warn(`[${logLabel}] REJECTED: ${placement.reason}`, placement);
-        reportUserError('Goal rejected', new Error(placement.message), {
-            key: 'goal-placement-rejected',
-            intervalMs: 500,
-        });
+        showWaypointWarning(placement.reason);
         return false;
     }
 
@@ -784,7 +822,7 @@ function setupFlightGoalClickHandler() {
                 if (Cesium.defined(p)) cartesian = p;
             } catch (_) {}
         }
-        if (!cartesian) { console.log('[goal] no surface — click on visible buildings/terrain, not sky'); return; }
+        if (!cartesian) return showWaypointWarning('no-surface');
 
         const local = world.cartesianToLocal(cartesian);
         tryBeginFixedGoal({ x: local.x, z: local.z });
@@ -802,7 +840,7 @@ function setupFlightGoalClickHandler() {
         e.preventDefault();
         const polarFrame = panoramaSensor?.getDepthPolarScan?.();
         if (!radarSample(polarFrame, performance.now()).fresh) {
-            console.warn('[depth top-down] waypoint click ignored: no fresh depth scan');
+            showWaypointWarning('stale-scan');
             return;
         }
         const rw = radarCanvas.width, rh = radarCanvas.height;
@@ -815,7 +853,7 @@ function setupFlightGoalClickHandler() {
             undefined,
             displayedBearing,
         );
-        if (!clickGoal) return;
+        if (!clickGoal) return showWaypointWarning('outside-radar');
         if (clickGoal.mapping === 'relative-test') {
             console.warn(
                 `[depth top-down] RELATIVE TEST: circle mapped to nominal R=${clickGoal.radiusM}m; `
@@ -879,11 +917,18 @@ function beginNavigationSession(goal, navigationKind = 'fixed') {
     } else {
         drone.setIdealGoal(goal);
     }
+    guardWarningUntil = 0;
+    rejectedWaypoint = null;
+    const guardMode = new URLSearchParams(window.location.search).get('navigationGuard');
+    drone.navigationGuard = navigationKind === 'fixed' && guardMode !== 'off'
+        ? new NavigationGuard(guardMode === 'vision' ? 'vision' : 'contact') : null;
     world?.showGoalMarker(goal);
     // 目标高度即 YOPO 的高度平面，服务端会把轨迹末端拉到该平面。
     const goalId = panoramaSensor.setYopoGoal(goal, navigationKind);
     const navigation = panoramaSensor.getDepthState();
     flightLogger?.start(goal, spawnPoint.y, {
+        skipCollisionOverlays: world?.skipCollisionOverlays === true,
+        scheduledRendering: world?.scheduledRendering === true,
         collisionSequence: drone.lastCollisionEvent?.sequence ?? 0,
         goalId,
         generation: navigation.generation,
@@ -914,6 +959,11 @@ function rcRollingChannels(input) {
 }
 
 function updateRcRollingNavigation(input, now) {
+    if (panoramaSensor?.dapPreview) return;
+    if (panoramaSensor?.darkPanorama) {
+        stopRcRollingNavigation('panorama-too-dark');
+        return;
+    }
     const channels = rcRollingChannels(input);
     const eligible = channels && input.armed
         && drone?.flightMode === 'so3' && mode === 'flight';
@@ -965,6 +1015,7 @@ async function enterPlacementMode(autoPick = false) {
 
     if (!world) return;
     mode = 'placement';
+    if (world.scheduledRendering) world.setScheduledRendering(false);
 
     world.setFlightPerformanceMode(false);
     world.setNativeCameraControls(true);
@@ -1176,11 +1227,13 @@ function startFlight(viewMode = 'first') {
         world.resetFlightPath?.(spawnPoint);
         panoramaSensor?.reset();
     }
+    controller.consumeResetPress(); // Discard placement and preload inputs.
     controller.armed = true;
     cameraMode = normalizeViewMode(viewMode, 'first');
 
     resetFlightControlClock();
     mode = 'flight';
+    if (world.scheduleFlightView) world.setScheduledRendering(true);
     drone.readSettings();
     lastSettingsReadTime = performance.now();
     world.setFlightPerformanceMode(true);
@@ -1333,6 +1386,7 @@ function drawRadar() {
     const ctx = canvas.getContext('2d');
     const polarFrame = panoramaSensor?.getDepthPolarScan?.() || null;
     const { scan, fresh, opacity } = radarSample(polarFrame, performance.now());
+    flightLogger?.recordRadar(!!polarFrame, !!scan, fresh);
     canvas.style.cursor = fresh ? 'crosshair' : 'not-allowed';
     const goal = drone._idealGoal;
     const follow = document.getElementById('map-orientation').value === 'heading';
@@ -1383,6 +1437,7 @@ function gameLoop(now) {
             updateKeyGuide();
         } else if (mode === 'flight') {
             updateFlight(frameDt);
+            if (mode === 'flight') world.renderFlightFrame(now);
         }
     } catch (e) {
         reportUserError('Frame update failed', e, {
@@ -1421,6 +1476,10 @@ function updateFlight(dt) {
         controller.armed = true;
     }
 
+    if (drone.navigationGuard && drone._idealGoal) {
+        drone.navigationGuard.update(panoramaSensor?.getDepthPolarScan(), drone, drone._idealGoal, now);
+    }
+    const previousContact = drone.lastCollisionEvent?.sequence;
     const frameCollisionCadence = demoPerformance.config.collisionCadence === 'frame';
     const collisionFrameStart = frameCollisionCadence
         ? { x: drone.x, y: drone.y, z: drone.z }
@@ -1528,7 +1587,9 @@ function updateFlight(dt) {
 
     // Flight log recording
     if (flightLogger?.recording) {
-        const ref = drone._yopoPolyX ? drone._getYopoReference
+        const ref = drone._terminalCandidate?.tracker
+            ? drone.getControlDiagnostics().referenceState
+            : drone._yopoPolyX ? drone._getYopoReference
             ? drone._getYopoReference(drone._yopoTrackerTime || 0)
             : { x: drone.x, y: drone.y, z: drone.z }
             : (drone._idealGoal ? drone._idealGoal : { x: drone.x, y: drone.y, z: drone.z });
@@ -1541,7 +1602,14 @@ function updateFlight(dt) {
         );
     }
     const navigationTransition = drone.consumeNavigationTransition?.();
-    if (navigationTransition?.state === 'arrived') {
+    if (drone.navigationGuard && drone.lastCollisionEvent?.sequence !== previousContact
+        && drone.navigationGuard.contact(drone.lastCollisionEvent)) {
+        guardWarningUntil = performance.now() + 6000;
+        finishNavigationSession('repeated-contact', { cancelDrone: true, arrived: false });
+    } else if (drone.navigationGuard?.blocked(drone, drone._idealGoal, now)) {
+        guardWarningUntil = performance.now() + 6000;
+        finishNavigationSession('obstacle-blocked', { cancelDrone: true, arrived: false });
+    } else if (navigationTransition?.state === 'arrived') {
         finishNavigationSession('arrived', { cancelDrone: false, arrived: true });
     } else if (navigationTransition?.reason === 'mode-exit') {
         finishNavigationSession('mode-exit', { cancelDrone: false, arrived: false });
@@ -1825,9 +1893,11 @@ function finishNavigationSession(reason, { cancelDrone = false, arrived = false 
     rcRollingNavigation.active = false;
     rcRollingNavigation.lastUpdateAt = -Infinity;
     rcRollingNavigation.source = null;
-    flightLogger?.stop(arrived);
-    if (cancelDrone) drone?.cancelWaypoint();
+    flightLogger?.stop(arrived, reason);
+    if (drone) drone.navigationGuard = null;
+    if (cancelDrone) drone?.cancelWaypoint(reason);
     panoramaSensor?.resetYopoGoal(reason);
+    rejectedWaypoint = null;
     goalAltitudeOverride = null;   // 复位高度覆盖，下次设点重新沿用当前高度
     if (world && typeof world.clearGoalMarker === 'function') world.clearGoalMarker();
     console.log(`[navigation] ${reason}`);
@@ -1942,6 +2012,9 @@ function setupStartUI() {
 function initializeAppShell() {
     setupLanguage();
     setupStartUI();
+    fetch('/api/dap-preview', {cache: 'no-store'}).then(r => r.text()).then(value => {
+        if (value.trim() === 'enabled') document.getElementById('depth-choice').hidden = false;
+    }).catch(() => {});
     setupKeyboard();
     setupSpawnAltitudeControls();
     setProgress('');

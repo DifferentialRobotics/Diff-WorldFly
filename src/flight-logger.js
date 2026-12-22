@@ -165,6 +165,10 @@ function compactControlDiagnostics(drone) {
         planningRequestId: diagnostics.planningRequestId ?? null,
         selectedCandidateId: diagnostics.selectedCandidateId ?? null,
         terminalPhase: diagnostics.terminalPhase ?? null,
+        trackingMode: diagnostics.trackingMode,
+        referenceSplice: diagnostics.referenceSplice,
+        goalBehavior: diagnostics.goalBehavior,
+        arrivalRadiusM: roundedFinite(diagnostics.arrivalRadiusM),
         goalReached: diagnostics.goalReached === true,
         goalReachedSimTimeS: roundedFinite(diagnostics.goalReachedSimTimeS),
         fallbackReason: diagnostics.fallbackReason ?? null,
@@ -252,6 +256,11 @@ export class FlightLogger {
     /** Start a new recording session. Called when a goal is set. */
     start(goal, spawnAltitude, navigation = null) {
         this._recording = true;
+        this._flightSchedule = {
+            skipCollisionOverlays: navigation?.skipCollisionOverlays ?? null,
+            scheduledRendering: navigation?.scheduledRendering ?? null,
+        };
+        this._radar = { fresh: 0, fading: 0, expired: 0, waiting: 0 };
         this._frames = [];
         this._startTime = performance.now();
         this._startedAtIso = new Date().toISOString();
@@ -281,6 +290,13 @@ export class FlightLogger {
         this._navigationKind = navigation?.kind === 't8l-rolling' ? 't8l-rolling' : 'fixed';
         this._crossSessionPerceptionDropped = 0;
         console.log('[FlightLog] recording started, goal:', goal);
+    }
+
+    // Count actual visible HUD draws, independently of rejected planning frames.
+    recordRadar(hasFrame, hasScan, fresh) {
+        if (!this._recording) return;
+        const status = fresh ? 'fresh' : hasScan ? 'fading' : hasFrame ? 'expired' : 'waiting';
+        this._radar[status]++;
     }
 
     updateGoal(goal) {
@@ -401,6 +417,10 @@ export class FlightLogger {
             refY: refY != null ? Math.round(refY * 100) / 100 : null,
             refZ: refZ != null ? Math.round(refZ * 100) / 100 : null,
             thrust:     Math.round(drone.thrustOutput || 0),
+            guard: drone.navigationGuard ? {
+                mode: drone.navigationGuard.mode, clearanceM: drone.navigationGuard.clearance,
+                speedLimitMps: drone.navigationGuard.limit,
+            } : null,
             groundSpeed: Math.round((drone.groundSpeed || 0) * 100) / 100,
             mode: drone.flightMode || '',
             navigationKind: this._navigationKind,
@@ -427,7 +447,7 @@ export class FlightLogger {
     }
 
     /** Stop recording and download the log. @param arrived true if reached goal */
-    stop(arrived = false) {
+    stop(arrived = false, reason = null) {
         if (!this._recording) return;
         this._recording = false;
         const duration = (performance.now() - this._startTime) / 1000;
@@ -525,6 +545,7 @@ export class FlightLogger {
         const planningIntervals = this._planningApplyTimes.slice(1).map(
             (time, index) => time - this._planningApplyTimes[index]
         );
+        const planningSpanMs = this._planningApplyTimes.at(-1) - this._planningApplyTimes[0];
         const calibrationIds = [...new Set(
             this._perceptionMetrics.map(item => item.calibrationId).filter(Boolean)
         )];
@@ -565,9 +586,15 @@ export class FlightLogger {
             frameCount: this._frames.length,
             duration_s: Math.round(duration * 100) / 100,
             arrived,
+            stopReason: reason,
+            trackingMode: end?.control?.trackingMode ?? null,
+            goalBehavior: end?.control?.goalBehavior ?? null,
+            arrivalRadiusM: end?.control?.arrivalRadiusM ?? null,
             endDistanceM,
             endSpeedMps,
             perf: {
+                flightSchedule: this._flightSchedule,
+                radarDraws: { ...this._radar },
                 depthPreviewHz: Math.round(this._depthCount / duration * 10) / 10,
                 depthPreviewCount: this._depthCount,
                 depthPreviewLatencyAvgMs: avgDepthLatency,
@@ -582,6 +609,8 @@ export class FlightLogger {
                 planningResponseHz: Math.round(this._yopoCount / duration * 10) / 10,
                 yopoTrackerFraction: this._frames.length > 0
                     ? Math.round(this._yopoTrackerCount / this._frames.length * 100) : 0,
+                rollingPlanningHz: planningSpanMs > 0
+                    ? roundedFinite(1000 * planningIntervals.length / planningSpanMs, 2) : null,
                 uniquePlanningHz: Math.round(this._appliedPlanningFrames.size / duration * 10) / 10,
                 trajectoryInstallHz: Math.round(this._appliedPlanningFrames.size / duration * 10) / 10,
                 uniquePlanningFrames: this._appliedPlanningFrames.size,

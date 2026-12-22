@@ -76,6 +76,7 @@ export class TilesCollisionProvider {
         );
         this.lastDebug = null;
         this.lastQueryMetrics = null;
+        this._lastClearCenter = null;
         this._lastNoHit = null;
         this._rayCursor = 0;
         this._rayPickCount = 0;
@@ -104,7 +105,8 @@ export class TilesCollisionProvider {
         const startedAt = performance.now();
         const raysBefore = this._rayPickCount;
         try {
-            return this._queryCollisionResponse(x, y, z, radius, state);
+            const query = () => this._queryCollisionResponse(x, y, z, radius, state);
+            return this.world.withCollisionGeometry ? this.world.withCollisionGeometry(query) : query();
         } finally {
             const durationMs = performance.now() - startedAt;
             const rayCount = this._rayPickCount - raysBefore;
@@ -130,13 +132,15 @@ export class TilesCollisionProvider {
         // a thin wall even when both endpoints are inside a cached no-hit area.
         this._querySweptMotion(center, r, state, hits);
         if (!reuseStaticNoHit) {
-            this._queryHeight(center, r, hits);
+            const clearHeight = this._queryHeight(center, r, hits, state);
             this._queryNeighborhood(center, r, hits, state);
+            if (clearHeight && !hits.length) this._lastClearCenter = center;
         }
 
         if (!hits.length) {
             this.lastDebug = { colliding: false, skippedStatic: reuseStaticNoHit };
-            this._lastNoHit = { x, y, z, radius: r, speed, time: now };
+            // A reused result must not renew its own time or displacement budget.
+            if (!reuseStaticNoHit) this._lastNoHit = { x, y, z, radius: r, speed, time: now };
             return null;
         }
 
@@ -160,13 +164,13 @@ export class TilesCollisionProvider {
     get totalSweepRayDurationMs() { return this._totalSweepRayDurationMs; }
     get totalNeighborhoodRayDurationMs() { return this._totalNeighborhoodRayDurationMs; }
 
-    _pickLocalRay(kind, origin, direction, maxDistance) {
+    _pickLocalRay(kind, origin, direction, maxDistance, ...options) {
         const startedAt = performance.now();
         this._rayPickCount++;
         if (kind === 'sweep') this._sweepRayPickCount++;
         else this._neighborhoodRayPickCount++;
         try {
-            return this.world.pickLocalRay(origin, direction, maxDistance);
+            return this.world.pickLocalRay(origin, direction, maxDistance, ...options);
         } finally {
             const durationMs = performance.now() - startedAt;
             if (kind === 'sweep') this._totalSweepRayDurationMs += durationMs;
@@ -174,13 +178,33 @@ export class TilesCollisionProvider {
         }
     }
 
-    _queryHeight(center, radius, hits) {
+    _queryHeight(center, radius, hits, state = {}) {
         const surfaceY = this.world.sampleHeightAtLocal(center.x, center.z, this.heightProbeWidth);
         if (!Number.isFinite(surfaceY)) return;
 
         const penetration = surfaceY + radius + this.verticalSkin - center.y;
-        if (penetration <= this.minPenetration) return;
+        if (penetration <= this.minPenetration) return true;
 
+        // A height sample is the topmost roof. At a facade its apparent
+        // penetration can exceed the entire step by tens of metres. Recover
+        // toward a nearby verified clear point instead of lifting to the roof.
+        if (penetration > radius) {
+            for (const anchor of [state.previous, this._lastClearCenter]) {
+                if (!anchor) continue;
+                const delta = { x: anchor.x - center.x, y: anchor.y - center.y, z: anchor.z - center.z };
+                const distance = Math.hypot(delta.x, delta.y, delta.z);
+                if (!(distance > 0 && distance <= Math.max(3, 4 * radius))
+                    || Math.hypot(delta.x, delta.z) < 0.001 || penetration <= distance + radius) continue;
+                const previousSurface = this.world.sampleHeightAtLocal(anchor.x, anchor.z, this.heightProbeWidth);
+                if (!Number.isFinite(previousSurface)
+                    || previousSurface + radius + this.verticalSkin > anchor.y) continue;
+                hits.push({
+                    normal: normalize(delta), penetration: distance,
+                    source: 'height-edge', pointCount: 1,
+                });
+                return false;
+            }
+        }
         hits.push({
             normal: { x: 0, y: 1, z: 0 },
             penetration,

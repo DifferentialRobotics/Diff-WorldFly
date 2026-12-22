@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import { NavigationGuard, scanClearance, stoppingSpeed } from '../src/navigation-guard.js';
+
+const state = {x:0,y:43,z:0,vx:0,vz:0,collisionRadius:0.6};
+const goal = {x:0,z:105};
+const frame = {capturedAt:0,capturePosition:{x:0,z:0},captureYawDeg:0,
+    scan:{depthMode:'da360-metric',metric:true,angleStartDeg:-180,angleStepDeg:90,values:[12,6,8,4]}};
+assert.equal(scanClearance(frame,state,goal,250),12);
+assert.equal(scanClearance({...frame,scan:{...frame.scan,depthMode:'cesium-truth'}},state,goal,1),null);
+assert.equal(scanClearance(frame,state,goal,251),null);
+assert.equal(scanClearance(frame,{...state,z:3},goal,50),9);
+assert.equal(scanClearance(frame,{...state,vx:3},goal,50),4);
+assert.equal(scanClearance({...frame,captureYawDeg:90},state,goal,5),6);
+assert.equal(scanClearance({...frame,scan:{...frame.scan,metric:false}},state,goal,1),null);
+assert.equal(stoppingSpeed(0,1),0);
+assert.ok(Math.abs(stoppingSpeed(1.2+0.35*6+3,1.2)-6)<1e-9);
+const guard = new NavigationGuard('vision');
+guard.update(frame,state,goal,50);
+const limit = guard.limit;
+guard.update(null,state,goal,300);
+assert.equal(guard.limit,limit);
+guard.update(null,state,goal,501);
+assert.equal(guard.limit,0);
+const a = guard.constrain({x:0,y:3,z:4},{...state,vz:5});
+assert.equal(a.y,3);
+assert.ok(a.z<0);
+const event = (sequence,simTimeS,x)=>({sequence,simTimeS,position:{x,y:43,z:12}});
+assert.equal(guard.contact(event(1,0,0)),false);
+assert.equal(guard.contact(event(1,1,0)),false);
+assert.equal(guard.contact(event(2,8,0)),false);
+assert.equal(guard.contact(event(3,10,10)),false);
+assert.equal(guard.contact(event(4,12,11)),true);
+console.log('Navigation guard checks passed');
+
+const stalled = { ...state, _terminalPhase: 'approach' };
+assert.equal(guard.blocked(stalled,goal,1000),false);
+assert.equal(guard.blocked(stalled,goal,4999),false);
+assert.equal(guard.blocked(stalled,goal,5000),true);
+assert.equal(guard.blocked({...stalled,z:1},goal,5001),false);
+assert.equal(guard.blocked({...stalled,z:102},goal,9999),false);
+assert.equal(guard.blocked({...stalled,_terminalPhase:'settling'},goal,15000),false);

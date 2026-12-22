@@ -208,7 +208,7 @@ for (const [facesPerSlice, expectedYields] of [[2, 2], [3, 1], [6, 0]]) {
 }
 
 // A zero-wait flight capture is a camera product: it returns a complete RGB
-// frame without blocking on, or claiming, per-face tile provenance.
+// frame while reporting per-face tile readiness without blocking.
 {
     const { world, viewer, transform } = harness();
     world._panoramaTileset.tilesLoaded = false;
@@ -220,9 +220,9 @@ for (const [facesPerSlice, expectedYields] of [[2, 2], [3, 1], [6, 0]]) {
     if (!result.canvas || !result.complete) {
         throw new Error('partial flight capture must retain the completed ERP canvas');
     }
-    if (!result.ready || result.allFacesTileReady !== undefined
-        || result.readyFaces !== undefined || result.faceTileReadiness !== undefined) {
-        throw new Error('live camera capture unexpectedly waited for tile provenance');
+    if (!result.ready || result.allFacesTileReady !== false
+        || result.readyFaces !== 0 || result.faceTileReadiness.length !== 6) {
+        throw new Error('live capture confused frame completion with tile readiness');
     }
 }
 

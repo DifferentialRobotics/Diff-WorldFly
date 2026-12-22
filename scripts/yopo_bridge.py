@@ -319,7 +319,12 @@ class YopoRunner:
         obs_input = self.state_transform.prepare_input(obs_norm.to(self.device))
 
         # 3. forward (AMP autocast for fp16 matmul on CUDA)
-        amp_ctx = torch.cuda.amp.autocast() if self.use_amp else nullcontext()
+        amp_ctx = nullcontext()
+        if self.use_amp:
+            if hasattr(getattr(torch, "amp", None), "autocast"):
+                amp_ctx = torch.amp.autocast("cuda")
+            else:
+                amp_ctx = torch.cuda.amp.autocast()
         with amp_ctx:
             endstate_pred, score_pred = self.net(depth_input, obs_input)
         endstate_pred, score_pred = endstate_pred.cpu().numpy(), score_pred.cpu().numpy()
