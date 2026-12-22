@@ -14,7 +14,7 @@
 [![Release](https://img.shields.io/badge/release-v1.0.0-2563eb?style=flat)](https://github.com/ryw-railway/Diff-WorldFly/releases/tag/v1.0.0)
 [![License](https://img.shields.io/badge/license-Apache--2.0-1f6feb?style=flat)](LICENSE)
 [![CesiumJS](https://img.shields.io/badge/CesiumJS-Google%203D%20Tiles-0b8f87?style=flat)](https://github.com/CesiumGS/cesium)
-[![Pipeline](https://img.shields.io/badge/Pipeline-DA360%20%2B%20YOPO-ea580c?style=flat)](#系统架构)
+[![Pipeline](https://img.shields.io/badge/Pipeline-DA360%20%2B%20YOPO360-ea580c?style=flat)](#系统架构)
 
 **简体中文** · [English](README_EN.md)
 

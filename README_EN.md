@@ -14,7 +14,7 @@
 [![Release](https://img.shields.io/badge/release-v1.0.0-2563eb?style=flat)](https://github.com/ryw-railway/Diff-WorldFly/releases/tag/v1.0.0)
 [![License](https://img.shields.io/badge/license-Apache--2.0-1f6feb?style=flat)](LICENSE)
 [![CesiumJS](https://img.shields.io/badge/CesiumJS-Google%203D%20Tiles-0b8f87?style=flat)](https://github.com/CesiumGS/cesium)
-[![Pipeline](https://img.shields.io/badge/Pipeline-DA360%20%2B%20YOPO-ea580c?style=flat)](#system-architecture)
+[![Pipeline](https://img.shields.io/badge/Pipeline-DA360%20%2B%20YOPO360-ea580c?style=flat)](#system-architecture)
 
 [简体中文](README.md) · **English**
 
@@ -26,14 +26,14 @@
 
 ## Overview
 
-**Diff-WorldFly** is a browser-based closed-loop UAV visual navigation and flight simulation platform for urban environments. Built on CesiumJS and Google Photorealistic 3D Tiles, it runs a complete perception–planning–control loop in real-world 3D cities: a six-face camera produces 360° panoramas, DA360 estimates depth, YOPO plans local trajectories, and an SO3 controller tracks them at 200 Hz.
+**Diff-WorldFly** is a browser-based closed-loop UAV visual navigation and flight simulation platform for urban environments. Built on CesiumJS and Google Photorealistic 3D Tiles, it runs a complete perception–planning–control loop in real-world 3D cities: a six-face camera produces 360° panoramas, DA360 estimates depth, YOPO360 plans local trajectories, and an SO3 controller tracks them at 200 Hz.
 
 <div align="center">
 <table>
 <tr>
 <td align="center" width="25%"><strong>Real-World Cities</strong><br><sub>CesiumJS · Google 3D Tiles</sub></td>
 <td align="center" width="25%"><strong>360° Perception</strong><br><sub>Six-face camera · DA360 depth</sub></td>
-<td align="center" width="25%"><strong>Closed-Loop Avoidance</strong><br><sub>YOPO planning · SO3 tracking</sub></td>
+<td align="center" width="25%"><strong>Closed-Loop Avoidance</strong><br><sub>YOPO360 planning · SO3 tracking</sub></td>
 <td align="center" width="25%"><strong>Flexible Input</strong><br><sub>Keyboard · Gamepad · RadioMaster T8L</sub></td>
 </tr>
 </table>
@@ -111,7 +111,7 @@ Click a thumbnail to download the 1080p video.
 | --- | --- | --- |
 | Scene & Task | Browser | Renders 3D cities; accepts fixed or rolling waypoints |
 | Perception | Browser + local GPU | Stitches a 384×192 panorama; DA360 estimates disparity, converted to depth via calibration |
-| Planning | Local GPU | YOPO scores 72 candidates and outputs the lowest-cost Poly5 trajectory |
+| Planning | Local GPU | YOPO360 scores 72 motion primitives and returns the selected terminal state |
 | Control & Dynamics | Browser | SO3 trajectory tracking; 200 Hz dynamics integration and collision detection |
 
 The inference service listens on `127.0.0.1:5688` by default. See the [architecture document](docs/ARCHITECTURE.zh-CN.md) (Chinese) for interfaces and data flow; vector sources are available as [SVG](docs/assets/architecture/diff-worldfly-architecture-en.svg) and a [detailed diagram](docs/assets/architecture/diff-worldfly-system-architecture.svg).
@@ -121,7 +121,7 @@ The inference service listens on `127.0.0.1:5688` by default. See the [architect
 | Feature | Dependencies |
 | --- | --- |
 | Map browsing & manual flight | Python 3, WebGL 2 desktop browser, Cesium ion access token |
-| Autonomous navigation | Linux, NVIDIA GPU, CUDA-enabled PyTorch, DA360 and YOPO checkpoints, depth calibration file |
+| Autonomous navigation | Linux, NVIDIA GPU, CUDA-enabled PyTorch, DA360 and YOPO360 checkpoints, depth calibration file |
 | Remote controller | Chrome with Web Serial support, RadioMaster T8L or compatible transmitter |
 
 ## Quick Start
@@ -141,7 +141,7 @@ Map browsing and manual flight:
 python3 scripts/serve.py 8080
 ```
 
-Full closed-loop simulation (prepare the environment per the [setup guide](docs/SETUP.zh-CN.md) and download the [YOPO-360 checkpoint (`epoch30.pth`)](https://github.com/ryw-railway/Diff-WorldFly/releases/download/v1.0.0/epoch30.pth) along with upstream [DA360 pretrained weights (`hljiang/DA360`)](https://huggingface.co/hljiang/DA360)):
+Full closed-loop simulation (prepare the environment per the [setup guide](docs/SETUP.zh-CN.md) and download the [YOPO360 checkpoint (`epoch30.pth`)](https://github.com/ryw-railway/Diff-WorldFly/releases/download/v1.0.0/epoch30.pth) along with upstream [DA360 pretrained weights (`hljiang/DA360`)](https://huggingface.co/hljiang/DA360)):
 
 ```bash
 ./start-local.sh
@@ -221,7 +221,7 @@ Detailed guides are currently available in Chinese:
 | [User Guide](docs/USER_GUIDE.zh-CN.md) | Flight modes, controls, troubleshooting |
 | [Architecture](docs/ARCHITECTURE.zh-CN.md) | Modules, data flow, interfaces |
 | [Tracking & Depth Comparison](docs/TRACKING.zh-CN.md) | DA360 vs. DAP preview, range checks, and obstructed-route benchmarks |
-| [Planning Strategy](docs/yopo-strategy-selection.md) | YOPO strategy parameters |
+| [Planning Strategy](docs/yopo-strategy-selection.md) | YOPO360 strategy parameters |
 | [Depth Calibration](docs/research/da360-sim-calibration/README.zh-CN.md) | DA360 calibration method and data |
 
 Questions and bug reports are welcome via Issues. See [Contributing](.github/CONTRIBUTING.md) and [Security](.github/SECURITY.md).
