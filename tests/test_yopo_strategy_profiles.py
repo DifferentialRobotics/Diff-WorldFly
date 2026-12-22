@@ -23,7 +23,7 @@ def test_two_named_yopo_strategies_keep_d70_as_default():
     )
     assert manifest["model_checkpoints"]["yopo"] == {
         "name": "epoch30.pth",
-        "default_host_path": "models/yopo/d70_h30_epoch30/epoch30.pth",
+        "default_host_path": "models/yopo360/d70_h30_epoch30/epoch30.pth",
     }
 
 
@@ -53,3 +53,22 @@ def test_d70_profile_preserves_deployment_contract():
     )
     for value in required:
         assert value in profile
+
+
+def test_checkpoint_priority_and_legacy_layout(tmp_path):
+    from scripts.verify_dependencies import yopo_checkpoint
+
+    manifest = json.loads((ROOT / "config/dependencies.versions.json").read_text())
+    for strategy in manifest["yopo_strategies"].values():
+        preferred = tmp_path / strategy["default_host_path"]
+        relative = preferred.relative_to(tmp_path / "models/yopo360")
+        legacy = tmp_path / "models/yopo" / relative
+        assert yopo_checkpoint(strategy, root=tmp_path) == preferred
+        legacy.parent.mkdir(parents=True)
+        legacy.write_bytes(b"legacy")
+        assert yopo_checkpoint(strategy, root=tmp_path) == legacy
+        preferred.parent.mkdir(parents=True)
+        preferred.touch()  # Empty files should fail verification, not silently switch.
+        assert yopo_checkpoint(strategy, root=tmp_path) == preferred
+        explicit = tmp_path / "custom" / strategy["checkpoint_name"]
+        assert yopo_checkpoint(strategy, explicit, tmp_path) == explicit

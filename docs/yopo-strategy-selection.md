@@ -34,6 +34,6 @@ model = epoch30.pth
 config = d70_h30_cruise15_recovery.yaml
 ```
 
-checkpoint本地路径为`models/yopo/d70_h30_epoch30/epoch30.pth`。`models/`按项目规则不进入Git；迁移工作目录时必须单独复制该文件。配置和策略清单是可读文本，不使用内容哈希。
+checkpoint本地路径为`models/yopo360/d70_h30_epoch30/epoch30.pth`。`models/`按项目规则不进入Git；迁移工作目录时必须单独复制该文件。配置和策略清单是可读文本，不使用内容哈希。
 
 该策略在权威ROS仿真中完成固定seed初筛：空旷稳态约15.78 m/s，宽楼seed 3无碰撞、无1–4 m/s龟速、离障碍后2 s约15.52 m/s且未触发25 m/s²加速度裁剪。这里是simulator raycast结果，不代表Cesium+DA360闭环已经验收；在本项目中仍应先进行Firefox/GPU sim-to-sim测试，不用于真机。

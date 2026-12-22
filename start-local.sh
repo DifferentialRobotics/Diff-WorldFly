@@ -20,10 +20,12 @@ export DA360_MODEL_PATH="${DA360_MODEL_PATH_HOST:-$root/models/da360/DA360_large
 if [[ -z "${DA360_MODEL_PATH_HOST:-}" && ! -s "$DA360_MODEL_PATH" ]]; then
     DA360_MODEL_PATH="$DA360_ROOT/checkpoints/DA360_large.pth"
 fi
-export YOPO_MODEL_PATH="${YOPO_MODEL_PATH_HOST:-$root/models/yopo/d70_h30_epoch30/epoch30.pth}"
+export WORLDFLY_YOPO_STRATEGY="${WORLDFLY_YOPO_STRATEGY:-${MINDCLOUD_YOPO_STRATEGY:-d70_h30_epoch30}}"
+resolved=$("$python_bin" scripts/verify_dependencies.py --resolve-yopo --yopo-strategy "$WORLDFLY_YOPO_STRATEGY")
+IFS=$'\t' read -r default_model YOPO_CONFIG <<<"$resolved"
+export YOPO_CONFIG YOPO_MODEL_PATH="${YOPO_MODEL_PATH_HOST:-$default_model}"
 export DA360_DEPTH_CALIB_PATH="${DA360_DEPTH_CALIB_PATH_HOST:-$root/config/calibration/da360-v1/depth_calibration.json}"
 export DA360_DEPTH_MODE=da360-metric DA360_INPUT_SCALE=0.46 DA360_RESAMPLE=bicubic
-export WORLDFLY_YOPO_STRATEGY="${WORLDFLY_YOPO_STRATEGY:-${MINDCLOUD_YOPO_STRATEGY:-d70_h30_epoch30}}" YOPO_CONFIG=d70_h30_cruise15_recovery.yaml
 export DA360_ALLOWED_ORIGINS=http://127.0.0.1:8080,http://localhost:8080
 [[ -s "$DA360_DEPTH_CALIB_PATH" ]] || { echo 'Missing depth calibration' >&2; exit 1; }
 "$python_bin" - <<'PYPORT'
@@ -38,7 +40,7 @@ for port in ([5688, 8080, 5689] if os.environ["WORLDFLY_DAP"] == "1" else [5688,
 PYPORT
 MINDCLOUD_SERVICE_SESSION_ID=$("$python_bin" -c 'import uuid; print(uuid.uuid4())')
 export MINDCLOUD_SERVICE_SESSION_ID
-"$python_bin" scripts/verify_dependencies.py --da360-model "$DA360_MODEL_PATH" --yopo-model "$YOPO_MODEL_PATH"
+"$python_bin" scripts/verify_dependencies.py --da360-model "$DA360_MODEL_PATH" --yopo-model "$YOPO_MODEL_PATH" --yopo-strategy "$WORLDFLY_YOPO_STRATEGY"
 "$python_bin" -u scripts/combined_server.py --host 127.0.0.1 --port 5688 &
 api=$!
 web=''

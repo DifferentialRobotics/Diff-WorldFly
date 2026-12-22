@@ -1,6 +1,7 @@
 """Offline coordinate and response probe for the bundled YOPO simulation bridge."""
 import argparse
 import csv
+import json
 import math
 import os
 from pathlib import Path
@@ -9,8 +10,10 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 os.environ.setdefault("YOPO_ROOT", str(ROOT / "third_party"))
-os.environ.setdefault("YOPO_CONFIG", "d70_h30_cruise15_recovery.yaml")
 os.environ.setdefault("WORLDFLY_YOPO_STRATEGY", "d70_h30_epoch30")
+from verify_dependencies import MANIFEST_PATH, yopo_checkpoint
+strategy = json.loads(MANIFEST_PATH.read_text())["yopo_strategies"][os.environ["WORLDFLY_YOPO_STRATEGY"]]
+os.environ.setdefault("YOPO_CONFIG", strategy["config"])
 from yopo_bridge import YopoRunner  # noqa: E402
 
 
@@ -47,7 +50,7 @@ def probe(runner):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output', type=Path)
-    parser.add_argument('--model', default=str(ROOT/'models/yopo/d70_h30_epoch30/epoch30.pth'))
+    parser.add_argument('--model', default=str(yopo_checkpoint(strategy, os.getenv("YOPO_MODEL_PATH_HOST"))))
     args = parser.parse_args()
     rows = list(probe(YopoRunner(args.model)))
     with args.output.open('w', newline='') as stream:

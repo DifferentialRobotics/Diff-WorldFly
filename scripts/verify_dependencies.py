@@ -18,6 +18,18 @@ def _require_file(path, label, errors):
         errors.append(f"{label} is missing or empty: {path}")
 
 
+def yopo_checkpoint(strategy, override=None, root=ROOT):
+    if override:
+        return Path(override)
+    path = root / strategy["default_host_path"]
+    preferred = root / "models/yopo360"
+    if not path.exists() and preferred in path.parents:
+        legacy = root / "models/yopo" / path.relative_to(preferred)
+        if legacy.is_file():
+            return legacy
+    return path
+
+
 def verify(
         manifest, da360_model=None, yopo_model=None, skip_checkpoints=False,
         yopo_strategy="d70_h30_epoch30"):
@@ -90,10 +102,7 @@ def verify(
             if path.name != checkpoints[name]["name"]:
                 errors.append(f"{name} checkpoint filename must be {checkpoints[name]['name']}")
         if strategy is not None:
-            strategy_path = Path(strategy["default_host_path"])
-            if not strategy_path.is_absolute():
-                strategy_path = ROOT / strategy_path
-            yopo_path = Path(yopo_model) if yopo_model else strategy_path
+            yopo_path = yopo_checkpoint(strategy, yopo_model)
             _require_file(yopo_path, "yopo checkpoint", errors)
             if yopo_path.name != strategy["checkpoint_name"]:
                 errors.append(
@@ -110,9 +119,18 @@ def main(argv=None):
     parser.add_argument("--yopo-model", type=Path)
     parser.add_argument("--yopo-strategy", default="d70_h30_epoch30")
     parser.add_argument("--skip-checkpoints", action="store_true")
+    parser.add_argument("--resolve-yopo", action="store_true",
+                        help="Print the checkpoint path and config name for the launcher")
     args = parser.parse_args(argv)
     with args.manifest.open(encoding="utf-8") as stream:
         manifest = json.load(stream)
+    if args.resolve_yopo:
+        strategies = manifest["yopo_strategies"]
+        if args.yopo_strategy not in strategies:
+            parser.error(f"Unknown YOPO strategy {args.yopo_strategy!r}. Choose from {sorted(strategies)}")
+        strategy = strategies[args.yopo_strategy]
+        print(yopo_checkpoint(strategy, args.yopo_model), strategy["config"], sep="\t")
+        return 0
     errors = verify(
         manifest,
         args.da360_model,

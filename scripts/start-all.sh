@@ -50,20 +50,8 @@ require_command() {
 
 resolve_yopo_strategy() {
     local resolved default_model default_config
-    if ! resolved="$(python3 - "$DEPENDENCY_MANIFEST" "$YOPO_STRATEGY" <<'PY'
-import json
-import sys
-
-with open(sys.argv[1], encoding="utf-8") as stream:
-    manifest = json.load(stream)
-strategies = manifest.get("yopo_strategies", {})
-strategy = strategies.get(sys.argv[2])
-if strategy is None:
-    available = ", ".join(sorted(strategies))
-    raise SystemExit(f"unknown YOPO strategy {sys.argv[2]!r}; expected one of: {available}")
-print(strategy["default_host_path"] + "\t" + strategy["config"])
-PY
-    )"; then
+    if ! resolved="$(python3 scripts/verify_dependencies.py --resolve-yopo \
+        --manifest "$DEPENDENCY_MANIFEST" --yopo-strategy "$YOPO_STRATEGY")"; then
         die "failed to resolve YOPO strategy: $YOPO_STRATEGY"
     fi
     IFS=$'\t' read -r default_model default_config <<<"$resolved"
