@@ -12,7 +12,7 @@
 [![License](https://img.shields.io/badge/license-Apache--2.0-1f6feb?style=flat)](LICENSE)
 [![CesiumJS](https://img.shields.io/badge/CesiumJS-Google%203D%20Tiles-0b8f87?style=flat)](https://github.com/CesiumGS/cesium)
 [![Pipeline](https://img.shields.io/badge/Pipeline-DA360%20%2B%20YOPO-ea580c?style=flat)](#system-architecture)
-[![Release](https://img.shields.io/badge/release-v0.1.1-2563eb?style=flat)](https://github.com/cn-ryw/Fastlab_world_fly/releases/tag/v0.1.1-demo.20260818)
+[![Release](https://img.shields.io/badge/release-v0.1.1-2563eb?style=flat)](https://github.com/cn-ryw/Diff_World_FLy/releases/tag/v0.1.1-demo.20260818)
 
 [简体中文](README.md) · **English**
 
@@ -46,27 +46,27 @@ Click a thumbnail to download the 1080p video.
 <table>
 <tr>
 <td width="50%" align="center">
-  <a href="https://github.com/cn-ryw/Fastlab_world_fly/releases/download/v0.1.1-demo.20260818/landmark-new-york-wtc-g-waypoint-01-20260818.mp4"><img src="docs/assets/demo/poster-landmark-new-york-wtc-g-waypoint-01-20260818.jpg" width="100%" alt="New York World Trade Center, fixed waypoint 1"></a><br>
+  <a href="https://github.com/cn-ryw/Diff_World_FLy/releases/download/v0.1.1-demo.20260818/landmark-new-york-wtc-g-waypoint-01-20260818.mp4"><img src="docs/assets/demo/poster-landmark-new-york-wtc-g-waypoint-01-20260818.jpg" width="100%" alt="New York World Trade Center, fixed waypoint 1"></a><br>
   <b>New York · World Trade Center I</b><br><sub>Fixed waypoint</sub>
 </td>
 <td width="50%" align="center">
-  <a href="https://github.com/cn-ryw/Fastlab_world_fly/releases/download/v0.1.1-demo.20260818/landmark-new-york-wtc-g-waypoint-02-20260818.mp4"><img src="docs/assets/demo/poster-landmark-new-york-wtc-g-waypoint-02-20260818.jpg" width="100%" alt="New York World Trade Center, fixed waypoint 2"></a><br>
+  <a href="https://github.com/cn-ryw/Diff_World_FLy/releases/download/v0.1.1-demo.20260818/landmark-new-york-wtc-g-waypoint-02-20260818.mp4"><img src="docs/assets/demo/poster-landmark-new-york-wtc-g-waypoint-02-20260818.jpg" width="100%" alt="New York World Trade Center, fixed waypoint 2"></a><br>
   <b>New York · World Trade Center II</b><br><sub>Fixed waypoint</sub>
 </td>
 </tr>
 <tr>
 <td width="50%" align="center">
-  <a href="https://github.com/cn-ryw/Fastlab_world_fly/releases/download/v0.1.1-demo.20260818/landmark-new-york-wtc-t8l-rolling-waypoint-20260818.mp4"><img src="docs/assets/demo/poster-landmark-new-york-wtc-t8l-rolling-waypoint-20260818.jpg" width="100%" alt="New York World Trade Center, rolling waypoint"></a><br>
+  <a href="https://github.com/cn-ryw/Diff_World_FLy/releases/download/v0.1.1-demo.20260818/landmark-new-york-wtc-t8l-rolling-waypoint-20260818.mp4"><img src="docs/assets/demo/poster-landmark-new-york-wtc-t8l-rolling-waypoint-20260818.jpg" width="100%" alt="New York World Trade Center, rolling waypoint"></a><br>
   <b>New York · World Trade Center III</b><br><sub>Remote-controller rolling waypoint</sub>
 </td>
 <td width="50%" align="center">
-  <a href="https://github.com/cn-ryw/Fastlab_world_fly/releases/download/v0.1.1-demo.20260818/landmark-paris-eiffel-tower-g-waypoint-01-20260818.mp4"><img src="docs/assets/demo/poster-landmark-paris-eiffel-tower-g-waypoint-01-20260818.jpg" width="100%" alt="Paris Eiffel Tower, fixed waypoint 1"></a><br>
+  <a href="https://github.com/cn-ryw/Diff_World_FLy/releases/download/v0.1.1-demo.20260818/landmark-paris-eiffel-tower-g-waypoint-01-20260818.mp4"><img src="docs/assets/demo/poster-landmark-paris-eiffel-tower-g-waypoint-01-20260818.jpg" width="100%" alt="Paris Eiffel Tower, fixed waypoint 1"></a><br>
   <b>Paris · Eiffel Tower I</b><br><sub>Fixed waypoint</sub>
 </td>
 </tr>
 <tr>
 <td colspan="2" align="center">
-  <a href="https://github.com/cn-ryw/Fastlab_world_fly/releases/download/v0.1.1-demo.20260818/landmark-paris-eiffel-tower-g-waypoint-02-20260818.mp4"><img src="docs/assets/demo/poster-landmark-paris-eiffel-tower-g-waypoint-02-20260818.jpg" width="49%" alt="Paris Eiffel Tower, fixed waypoint 2"></a><br>
+  <a href="https://github.com/cn-ryw/Diff_World_FLy/releases/download/v0.1.1-demo.20260818/landmark-paris-eiffel-tower-g-waypoint-02-20260818.mp4"><img src="docs/assets/demo/poster-landmark-paris-eiffel-tower-g-waypoint-02-20260818.jpg" width="49%" alt="Paris Eiffel Tower, fixed waypoint 2"></a><br>
   <b>Paris · Eiffel Tower II</b><br><sub>Fixed waypoint</sub>
 </td>
 </tr>
@@ -77,21 +77,21 @@ Click a thumbnail to download the 1080p video.
 <table>
 <tr>
 <td width="50%" align="center">
-  <a href="https://github.com/cn-ryw/Fastlab_world_fly/releases/download/v0.1.0-demo.20260814/demo-fpv-20260814.mp4"><img src="docs/assets/demo/poster-fpv.jpg" width="100%" alt="FPV manual flight"></a><br>
+  <a href="https://github.com/cn-ryw/Diff_World_FLy/releases/download/v0.1.0-demo.20260814/demo-fpv-20260814.mp4"><img src="docs/assets/demo/poster-fpv.jpg" width="100%" alt="FPV manual flight"></a><br>
   <b>FPV</b><br><sub>Manual attitude and throttle control</sub>
 </td>
 <td width="50%" align="center">
-  <a href="https://github.com/cn-ryw/Fastlab_world_fly/releases/download/v0.1.0-demo.20260814/demo-easy-mode-20260814.mp4"><img src="docs/assets/demo/poster-easy.jpg" width="100%" alt="Drone (Easy) stabilized flight"></a><br>
+  <a href="https://github.com/cn-ryw/Diff_World_FLy/releases/download/v0.1.0-demo.20260814/demo-easy-mode-20260814.mp4"><img src="docs/assets/demo/poster-easy.jpg" width="100%" alt="Drone (Easy) stabilized flight"></a><br>
   <b>Drone (Easy)</b><br><sub>Stabilized translational flight</sub>
 </td>
 </tr>
 <tr>
 <td width="50%" align="center">
-  <a href="https://github.com/cn-ryw/Fastlab_world_fly/releases/download/v0.1.0-demo.20260814/demo-t8l-rolling-waypoint-20260814.mp4"><img src="docs/assets/demo/poster-t8l.jpg" width="100%" alt="T8L rolling waypoint"></a><br>
+  <a href="https://github.com/cn-ryw/Diff_World_FLy/releases/download/v0.1.0-demo.20260814/demo-t8l-rolling-waypoint-20260814.mp4"><img src="docs/assets/demo/poster-t8l.jpg" width="100%" alt="T8L rolling waypoint"></a><br>
   <b>T8L Rolling Waypoint</b><br><sub>Remote-guided 50 m look-ahead goal with autonomous avoidance</sub>
 </td>
 <td width="50%" align="center">
-  <a href="https://github.com/cn-ryw/Fastlab_world_fly/releases/download/v0.1.0-demo.20260814/demo-g-fixed-waypoint-20260814.mp4"><img src="docs/assets/demo/poster-g-goal.jpg" width="100%" alt="G fixed waypoint"></a><br>
+  <a href="https://github.com/cn-ryw/Diff_World_FLy/releases/download/v0.1.0-demo.20260814/demo-g-fixed-waypoint-20260814.mp4"><img src="docs/assets/demo/poster-g-goal.jpg" width="100%" alt="G fixed waypoint"></a><br>
   <b>G Fixed Waypoint</b><br><sub>Click the scene or minimap to set a goal</sub>
 </td>
 </tr>
@@ -127,7 +127,7 @@ The inference service listens on `127.0.0.1:5688` by default. See the [architect
 **1. Clone**
 
 ```bash
-git clone https://github.com/cn-ryw/Fastlab_world_fly.git Diff-WorldFly
+git clone https://github.com/cn-ryw/Diff_World_FLy.git Diff-WorldFly
 cd Diff-WorldFly
 ```
 
