@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Diff-WorldFly — 真实三维城市无人机全景视觉导航仿真平台</title>
+  <meta name="description" content="Browser-based closed-loop UAV 360° panoramic visual navigation and flight simulation platform in photorealistic 3D cities (CesiumJS, Google 3D Tiles, DA360, YOPO).">
+  <meta property="og:title" content="Diff-WorldFly">
+  <meta property="og:description" content="360° Panoramic Visual Navigation & Closed-Loop UAV Flight Simulation in Photorealistic 3D Cities.">
+  <meta property="og:type" content="website">
+  <link rel="icon" type="image/png" href="brand/diff-color.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body data-lang="zh">
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a class="nav-brand" href="#top" aria-label="Diff-WorldFly">
+        <img src="brand/diff-color.png" alt="Differential Robotics" class="nav-logo">
+        <span class="nav-divider"></span>
+        <span class="nav-title">Diff-WorldFly</span>
+      </a>
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="#demos" data-i18n="nav_demos">演示</a>
+        <a href="#architecture" data-i18n="nav_arch">架构</a>
+        <a href="#features" data-i18n="nav_features">能力</a>
+        <a href="#quickstart" data-i18n="nav_start">快速开始</a>
+        <a href="#acknowledgements" data-i18n="nav_ack">致谢</a>
+      </nav>
+      <div class="nav-actions">
+        <button id="lang-toggle" class="lang-btn" type="button" aria-label="Switch language">EN</button>
+        <a class="btn btn-sm btn-primary" href="https://github.com/cn-ryw/Diff-WorldFly" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="container hero-inner">
+        <div class="eyebrow" data-i18n="hero_eyebrow">开源仿真平台 · Apache-2.0 · v1.0.0</div>
+        <h1 class="hero-title">Diff-WorldFly</h1>
+        <p class="hero-subtitle" data-i18n="hero_subtitle">
+          面向真实全球三维城市场景的浏览器端无人机 360° 全景视觉导航与闭环仿真平台
+        </p>
+        <p class="hero-desc" data-i18n="hero_desc">
+          融合 CesiumJS、Google Photorealistic 3D Tiles、DA360 全景米制深度估计与 YOPO 360° 全向局部轨迹规划，在浏览器内完成 200 Hz SO(3) 几何轨迹跟踪闭环。
+        </p>
+
+        <div class="hero-cta">
+          <a class="btn btn-primary" href="https://github.com/cn-ryw/Diff-WorldFly" target="_blank" rel="noopener">
+            <span data-i18n="cta_github">GitHub 源码</span>
+          </a>
+          <a class="btn btn-secondary" href="https://github.com/cn-ryw/Diff-WorldFly/releases/tag/v1.0.0" target="_blank" rel="noopener">
+            <span data-i18n="cta_yopo">YOPO-360 权重 (v1.0.0)</span>
+          </a>
+          <a class="btn btn-secondary" href="https://huggingface.co/hljiang/DA360" target="_blank" rel="noopener">
+            <span data-i18n="cta_da360">DA360 上游权重</span>
+          </a>
+          <a class="btn btn-ghost" href="https://github.com/cn-ryw/Diff-WorldFly/blob/main/docs/SETUP.zh-CN.md" target="_blank" rel="noopener">
+            <span data-i18n="cta_docs">部署文档</span>
+          </a>
+        </div>
+
+        <div class="hero-stage">
+          <img src="assets/demo/diff-worldfly-demo-overview.gif" alt="Diff-WorldFly closed-loop navigation overview" class="hero-gif">
+        </div>
+
+        <div class="metrics-strip">
+          <div class="metric">
+            <div class="metric-val">360° ERP</div>
+            <div class="metric-lbl" data-i18n="m1">六面全景视觉感知</div>
+          </div>
+          <div class="metric">
+            <div class="metric-val">72</div>
+            <div class="metric-lbl" data-i18n="m2">YOPO 全向轨迹基元</div>
+          </div>
+          <div class="metric">
+            <div class="metric-val">70 m / 15 m/s</div>
+            <div class="metric-lbl" data-i18n="m3">默认感知范围与巡航目标</div>
+          </div>
+          <div class="metric">
+            <div class="metric-val">200 Hz</div>
+            <div class="metric-lbl" data-i18n="m4">SO(3) 几何控制闭环</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="demos" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2 data-i18n="demos_title">实景演示</h2>
+          <p data-i18n="demos_sub">点击任意场景卡片可查看对应高清完整飞行视频（托管于 GitHub Releases）</p>
+        </div>
+
+        <div class="tabs" role="tablist">
+          <button class="tab active" type="button" data-tab="landmarks" data-i18n="tab_landmarks">全球地标自主避障（5 场景）</button>
+          <button class="tab" type="button" data-tab="modes" data-i18n="tab_modes">四种飞行模式演示</button>
+        </div>
+
+        <div id="panel-landmarks" class="card-grid">
+          <a class="demo-card" href="https://github.com/cn-ryw/Diff-WorldFly/releases/download/v0.1.1-demo.20260818/landmark-paris-eiffel-tower-g-waypoint-01-20260818.mp4" target="_blank" rel="noopener">
+            <div class="demo-thumb">
+              <img src="assets/demo/poster-landmark-paris-eiffel-tower-g-waypoint-01-20260818.jpg" alt="Paris Eiffel Tower 01" loading="lazy">
+              <span class="play-badge">▶ MP4</span>
+            </div>
+            <div class="demo-body">
+              <span class="pill pill-blue">G 固定航点</span>
+              <h3 data-i18n="d_paris1_t">巴黎埃菲尔铁塔 · 避障飞行 01</h3>
+              <p data-i18n="d_paris1_d">真实城市地标三维建筑群中完成 360° 全景深度感知与绕塔自主避障。</p>
+            </div>
+          </a>
+
+          <a class="demo-card" href="https://github.com/cn-ryw/Diff-WorldFly/releases/download/v0.1.1-demo.20260818/landmark-new-york-wtc-g-waypoint-01-20260818.mp4" target="_blank" rel="noopener">
+            <div class="demo-thumb">
+              <img src="assets/demo/poster-landmark-new-york-wtc-g-waypoint-01-20260818.jpg" alt="New York WTC 01" loading="lazy">
+              <span class="play-badge">▶ MP4</span>
+            </div>
+            <div class="demo-body">
+              <span class="pill pill-blue">G 固定航点</span>
+              <h3 data-i18n="d_ny1_t">纽约世贸中心 · 高楼峡谷 01</h3>
+              <p data-i18n="d_ny1_d">在密集摩天大楼峡谷中实时重规划避障并精准抵达目标航点。</p>
+            </div>
+          </a>
+
+          <a class="demo-card" href="https://github.com/cn-ryw/Diff-WorldFly/releases/download/v0.1.1-demo.20260818/landmark-new-york-wtc-t8l-rolling-waypoint-20260818.mp4" target="_blank" rel="noopener">
+            <div class="demo-thumb">
+              <img src="assets/demo/poster-landmark-new-york-wtc-t8l-rolling-waypoint-20260818.jpg" alt="New York WTC T8L" loading="lazy">
+              <span class="play-badge">▶ MP4</span>
+            </div>
+            <div class="demo-body">
+              <span class="pill pill-sand">T8L 滚动航点</span>
+              <h3 data-i18n="d_nyt8l_t">纽约世贸中心 · T8L 滚动导航</h3>
+              <p data-i18n="d_nyt8l_d">使用 RadioMaster T8L 遥控器实时牵引 50 m 前瞻滚动目标穿行楼群。</p>
+            </div>
+          </a>
+
+          <a class="demo-card" href="https://github.com/cn-ryw/Diff-WorldFly/releases/download/v0.1.1-demo.20260818/landmark-paris-eiffel-tower-g-waypoint-02-20260818.mp4" target="_blank" rel="noopener">
+            <div class="demo-thumb">
+              <img src="assets/demo/poster-landmark-paris-eiffel-tower-g-waypoint-02-20260818.jpg" alt="Paris Eiffel Tower 02" loading="lazy">
+              <span class="play-badge">▶ MP4</span>
+            </div>
+            <div class="demo-body">
+              <span class="pill pill-blue">G 固定航点</span>
+              <h3 data-i18n="d_paris2_t">巴黎埃菲尔铁塔 · 避障飞行 02</h3>
+              <p data-i18n="d_paris2_d">多角度长距离固定航点穿越与目标点前提前减速稳定悬停。</p>
+            </div>
+          </a>
+
+          <a class="demo-card" href="https://github.com/cn-ryw/Diff-WorldFly/releases/download/v0.1.1-demo.20260818/landmark-new-york-wtc-g-waypoint-02-20260818.mp4" target="_blank" rel="noopener">
+            <div class="demo-thumb">
+              <img src="assets/demo/poster-landmark-new-york-wtc-g-waypoint-02-20260818.jpg" alt="New York WTC 02" loading="lazy">
+              <span class="play-badge">▶ MP4</span>
+            </div>
+            <div class="demo-body">
+              <span class="pill pill-blue">G 固定航点</span>
+              <h3 data-i18n="d_ny2_t">纽约世贸中心 · 高楼峡谷 02</h3>
+              <p data-i18n="d_ny2_d">连续建筑遮挡条件下的高频全景深度感知与局部轨迹重规划。</p>
+            </div>
+          </a>
+        </div>
+
+        <div id="panel-modes" class="card-grid hidden">
+          <a class="demo-card" href="https://github.com/cn-ryw/Diff-WorldFly/releases/download/v0.1.0-demo.20260814/demo-fpv.mp4" target="_blank" rel="noopener">
+            <div class="demo-thumb">
+              <img src="assets/demo/poster-fpv.jpg" alt="FPV manual mode" loading="lazy">
+              <span class="play-badge">▶ MP4</span>
+            </div>
+            <div class="demo-body">
+              <span class="pill pill-green">Manual</span>
+              <h3 data-i18n="m_fpv_t">FPV 手动飞行</h3>
+              <p data-i18n="m_fpv_d">第一人称直接姿态操控，适合自由探索全球城市三维建筑场景。</p>
+            </div>
+          </a>
+
+          <a class="demo-card" href="https://github.com/cn-ryw/Diff-WorldFly/releases/download/v0.1.0-demo.20260814/demo-easy.mp4" target="_blank" rel="noopener">
+            <div class="demo-thumb">
+              <img src="assets/demo/poster-easy.jpg" alt="Drone Easy mode" loading="lazy">
+              <span class="play-badge">▶ MP4</span>
+            </div>
+            <div class="demo-body">
+              <span class="pill pill-green">Assisted</span>
+              <h3 data-i18n="m_easy_t">Drone (Easy) 辅助飞行</h3>
+              <p data-i18n="m_easy_d">自稳速度控制与直观键盘/摇杆操控，零门槛快速上手城市巡航。</p>
+            </div>
+          </a>
+
+          <a class="demo-card" href="https://github.com/cn-ryw/Diff-WorldFly/releases/download/v0.1.0-demo.20260814/demo-t8l-rolling-waypoint.mp4" target="_blank" rel="noopener">
+            <div class="demo-thumb">
+              <img src="assets/demo/poster-t8l.jpg" alt="T8L rolling waypoint" loading="lazy">
+              <span class="play-badge">▶ MP4</span>
+            </div>
+            <div class="demo-body">
+              <span class="pill pill-sand">SO3 + YOPO</span>
+              <h3 data-i18n="m_t8l_t">T8L 滚动航点避障</h3>
+              <p data-i18n="m_t8l_d">Web Serial 直连 RadioMaster T8L 遥控器，摇杆动态驱动 50 m 滚动避障目标。</p>
+            </div>
+          </a>
+
+          <a class="demo-card" href="https://github.com/cn-ryw/Diff-WorldFly/releases/download/v0.1.0-demo.20260814/demo-g-fixed-waypoint.mp4" target="_blank" rel="noopener">
+            <div class="demo-thumb">
+              <img src="assets/demo/poster-g-goal.jpg" alt="G fixed waypoint" loading="lazy">
+              <span class="play-badge">▶ MP4</span>
+            </div>
+            <div class="demo-body">
+              <span class="pill pill-blue">SO3 + YOPO</span>
+              <h3 data-i18n="m_g_t">G 键固定航点避障</h3>
+              <p data-i18n="m_g_d">在三维场景或左下角深度小地图单击指点目标，全程视觉避障并稳定悬停。</p>
+            </div>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section id="architecture" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <h2 data-i18n="arch_title">系统架构</h2>
+          <p data-i18n="arch_sub">完整的浏览器端渲染采集 → 全景米制深度 → 360° 全向局部规划 → 200 Hz SO(3) 轨迹跟踪闭环（点击图片可放大查看）</p>
+        </div>
+        <figure class="arch-figure">
+          <img id="arch-img" src="assets/architecture/diff-worldfly-architecture.png" alt="Diff-WorldFly closed-loop architecture" class="arch-img">
+          <figcaption class="arch-caption">
+            <span data-i18n="arch_cap">本机推理服务默认监听 127.0.0.1:5688，浏览器与推理链路严格解耦、本地回环通信。</span>
+            <a href="https://github.com/cn-ryw/Diff-WorldFly/blob/main/docs/ARCHITECTURE.zh-CN.md" target="_blank" rel="noopener" data-i18n="arch_link">查看详细接口文档 →</a>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="features" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2 data-i18n="feat_title">核心能力</h2>
+          <p data-i18n="feat_sub">从全球真实三维几何到高速全向视觉规划的端到端仿真基础设施</p>
+        </div>
+        <div class="feat-grid">
+          <article class="feat-card">
+            <div class="feat-tag pill-blue">01 · World</div>
+            <h3 data-i18n="f1_t">全球真实三维城市场景</h3>
+            <p data-i18n="f1_d">基于 CesiumJS 与 Google Photorealistic 3D Tiles 实时流式加载任意城市建筑群，支持 AGL 相对地面起飞净空检查与瓦片级碰撞检测。</p>
+          </article>
+          <article class="feat-card">
+            <div class="feat-tag pill-green">02 · Perception</div>
+            <h3 data-i18n="f2_t">360° 全景米制深度估计</h3>
+            <p data-i18n="f2_d">隐藏六面相机同步渲染并拼接 384×192 ERP 全景观测，由 DA360 结合 scale-only 标定（1/D = a·p, b = 0）实时输出近似米制深度图。</p>
+          </article>
+          <article class="feat-card">
+            <div class="feat-tag pill-sand">03 · Planning</div>
+            <h3 data-i18n="f3_t">YOPO-360 全向轨迹规划</h3>
+            <p data-i18n="f3_d">融合深度、有效掩码、运动状态与目标评估 6×12=72 组全向轨迹基元，默认支持 70 m 感知范围、30 m 局部轨迹与 15 m/s 巡航目标。</p>
+          </article>
+          <article class="feat-card">
+            <div class="feat-tag pill-purple">04 · Control</div>
+            <h3 data-i18n="f4_t">200 Hz SO(3) 几何控制与评测</h3>
+            <p data-i18n="f4_d">浏览器内固定步长执行 Poly5 轨迹跟踪、终端制动悬停与碰撞约束；内置实时深度小地图、双语界面、完整飞行日志及可复现评估脚本。</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="quickstart" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <h2 data-i18n="qs_title">模型权重与快速开始</h2>
+          <p data-i18n="qs_sub">支持零门槛地图浏览，以及本机 CUDA 一键启动完整闭环</p>
+        </div>
+
+        <div class="table-wrap">
+          <table class="ckpt-table">
+            <thead>
+              <tr>
+                <th data-i18n="th_model">模型 / 资产</th>
+                <th data-i18n="th_path">默认放置路径</th>
+                <th data-i18n="th_source">获取来源与说明</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>YOPO-360</strong> (<code>d70_h30_epoch30</code>)</td>
+                <td><code>models/yopo/d70_h30_epoch30/epoch30.pth</code></td>
+                <td>
+                  <a href="https://github.com/cn-ryw/Diff-WorldFly/releases/download/v1.0.0/epoch30.pth" target="_blank" rel="noopener" data-i18n="src_yopo">GitHub Release v1.0.0 直接下载（130 MB）</a>
+                </td>
+              </tr>
+              <tr>
+                <td><strong>DA360 Large</strong></td>
+                <td><code>models/da360/DA360_large.pth</code></td>
+                <td>
+                  <a href="https://huggingface.co/hljiang/DA360" target="_blank" rel="noopener" data-i18n="src_da360">上游官方 Hugging Face (hljiang/DA360) 获取，遵循上游许可协议</a>
+                </td>
+              </tr>
+              <tr>
+                <td data-i18n="row_calib"><strong>仿真深度标定</strong></td>
+                <td><code>config/calibration/da360-v1/depth_calibration.json</code></td>
+                <td data-i18n="src_calib">已内置于代码仓库</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="code-grid">
+          <div class="code-card">
+            <div class="code-header">
+              <span data-i18n="code_1_t">1. 克隆仓库并快速浏览地图（无需 GPU）</span>
+              <button class="copy-btn" type="button" data-copy="git clone https://github.com/cn-ryw/Diff-WorldFly.git&#10;cd Diff-WorldFly&#10;python3 scripts/serve.py 8080" data-i18n="copy">复制</button>
+            </div>
+            <pre><code>git clone https://github.com/cn-ryw/Diff-WorldFly.git
+cd Diff-WorldFly
+python3 scripts/serve.py 8080</code></pre>
+          </div>
+
+          <div class="code-card">
+            <div class="code-header">
+              <span data-i18n="code_2_t">2. 启动完整闭环仿真（准备好权重与 .venv 后）</span>
+              <button class="copy-btn" type="button" data-copy="./start-local.sh&#10;# Linux 双显卡笔记本推荐另开终端打开专用 Chrome：&#10;./scripts/launch-chrome-gpu.sh" data-i18n="copy">复制</button>
+            </div>
+            <pre><code>./start-local.sh
+# Linux 双显卡笔记本推荐另开终端打开专用 Chrome：
+./scripts/launch-chrome-gpu.sh</code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="acknowledgements" class="section">
+      <div class="container ack-box">
+        <h2 data-i18n="ack_title">致谢</h2>
+        <p data-i18n="ack_text">
+          本项目完成于微分智飞（Differential Robotics）实习期间，衷心感谢 <a href="https://scholar.google.com/citations?user=e2c7Kt0AAAAJ" target="_blank" rel="noopener">Zipeng Dai</a> 的悉心指导。项目基于 <a href="https://github.com/superboySB" target="_blank" rel="noopener">superboySB</a> 的 <a href="https://github.com/superboySB/MindCloud_World_Fly" target="_blank" rel="noopener">MindCloud_World_Fly</a> 演进开发，全景局部规划与遥控器滚动航点模块参考并改编自 <a href="https://github.com/zwhhhhh9" target="_blank" rel="noopener">zwhhhhh9</a> 的 <a href="https://github.com/zwhhhhh9/YOPO_360" target="_blank" rel="noopener">YOPO_360</a>，同时感谢 <a href="https://github.com/CesiumGS/cesium" target="_blank" rel="noopener">CesiumJS</a>、<a href="https://github.com/Insta360-Research-Team/DA360" target="_blank" rel="noopener">DA360</a> 与 <a href="https://github.com/TJU-Aerial-Robotics/YOPO" target="_blank" rel="noopener">YOPO</a> 开源社区的杰出贡献。
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>© 2026 Diff-WorldFly · Licensed under <a href="https://github.com/cn-ryw/Diff-WorldFly/blob/main/LICENSE" target="_blank" rel="noopener">Apache-2.0</a></span>
+      <span class="footer-links">
+        <a href="https://github.com/cn-ryw/Diff-WorldFly" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/cn-ryw/Diff-WorldFly/releases" target="_blank" rel="noopener">Releases</a>
+        <a href="https://github.com/cn-ryw/Diff-WorldFly/blob/main/NOTICE" target="_blank" rel="noopener">NOTICE</a>
+      </span>
+    </div>
+  </footer>
+
+  <div id="lightbox" class="lightbox hidden" role="dialog" aria-modal="true" aria-label="Zoomed diagram">
+    <button id="lightbox-close" class="lightbox-close" type="button" aria-label="Close">×</button>
+    <img id="lightbox-img" src="" alt="Architecture diagram full size">
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

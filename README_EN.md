@@ -10,10 +10,11 @@
 ### Panoramic Visual Navigation and Closed-Loop Flight Simulation for UAVs in Photorealistic 3D Cities
 
 [![CI](https://github.com/cn-ryw/Diff-WorldFly/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/cn-ryw/Diff-WorldFly/actions/workflows/ci.yml)
+[![Project Page](https://img.shields.io/badge/Project-Homepage-0f766e?style=flat)](https://cn-ryw.github.io/Diff-WorldFly/)
+[![Release](https://img.shields.io/badge/release-v1.0.0-2563eb?style=flat)](https://github.com/cn-ryw/Diff-WorldFly/releases/tag/v1.0.0)
 [![License](https://img.shields.io/badge/license-Apache--2.0-1f6feb?style=flat)](LICENSE)
 [![CesiumJS](https://img.shields.io/badge/CesiumJS-Google%203D%20Tiles-0b8f87?style=flat)](https://github.com/CesiumGS/cesium)
 [![Pipeline](https://img.shields.io/badge/Pipeline-DA360%20%2B%20YOPO-ea580c?style=flat)](#system-architecture)
-[![Release](https://img.shields.io/badge/release-v0.1.1-2563eb?style=flat)](https://github.com/cn-ryw/Diff-WorldFly/releases/tag/v0.1.1-demo.20260818)
 
 [简体中文](README.md) · **English**
 
@@ -140,7 +141,7 @@ Map browsing and manual flight:
 python3 scripts/serve.py 8080
 ```
 
-Full closed-loop simulation (prepare the environment, checkpoints, and calibration file per the [setup guide](docs/SETUP.zh-CN.md) first):
+Full closed-loop simulation (prepare the environment per the [setup guide](docs/SETUP.zh-CN.md) and download the [YOPO-360 checkpoint (`epoch30.pth`)](https://github.com/cn-ryw/Diff-WorldFly/releases/download/v1.0.0/epoch30.pth) along with upstream [DA360 pretrained weights (`hljiang/DA360`)](https://huggingface.co/hljiang/DA360)):
 
 ```bash
 ./start-local.sh

@@ -10,10 +10,11 @@
 ### 真实三维城市中的无人机全景视觉导航与闭环飞行仿真平台
 
 [![CI](https://github.com/cn-ryw/Diff-WorldFly/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/cn-ryw/Diff-WorldFly/actions/workflows/ci.yml)
+[![Project Page](https://img.shields.io/badge/Project-Homepage-0f766e?style=flat)](https://cn-ryw.github.io/Diff-WorldFly/)
+[![Release](https://img.shields.io/badge/release-v1.0.0-2563eb?style=flat)](https://github.com/cn-ryw/Diff-WorldFly/releases/tag/v1.0.0)
 [![License](https://img.shields.io/badge/license-Apache--2.0-1f6feb?style=flat)](LICENSE)
 [![CesiumJS](https://img.shields.io/badge/CesiumJS-Google%203D%20Tiles-0b8f87?style=flat)](https://github.com/CesiumGS/cesium)
 [![Pipeline](https://img.shields.io/badge/Pipeline-DA360%20%2B%20YOPO-ea580c?style=flat)](#系统架构)
-[![Release](https://img.shields.io/badge/release-v0.1.1-2563eb?style=flat)](https://github.com/cn-ryw/Diff-WorldFly/releases/tag/v0.1.1-demo.20260818)
 
 **简体中文** · [English](README_EN.md)
 
@@ -142,7 +143,7 @@ cd Diff-WorldFly
 python3 scripts/serve.py 8080
 ```
 
-完整闭环仿真（需先按[部署指南](docs/SETUP.zh-CN.md)准备环境、模型权重与标定文件）：
+完整闭环仿真（需先按[部署指南](docs/SETUP.zh-CN.md)准备环境并下载 [YOPO-360 权重 (`epoch30.pth`)](https://github.com/cn-ryw/Diff-WorldFly/releases/download/v1.0.0/epoch30.pth) 与上游 [DA360 预训练权重 (`hljiang/DA360`)](https://huggingface.co/hljiang/DA360)）：
 
 ```bash
 ./start-local.sh
