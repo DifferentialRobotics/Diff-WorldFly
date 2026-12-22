@@ -225,7 +225,7 @@ Questions and bug reports are welcome via Issues. See [Contributing](CONTRIBUTIN
 
 ## Acknowledgements
 
-This work was conducted during the author's internship at Differential Robotics. We are especially grateful to [Zipeng Dai](https://scholar.google.com/citations?user=e2c7Kt0AAAAJ) for his invaluable mentorship. The project builds upon [MindCloud_World_Fly](https://github.com/superboySB/MindCloud_World_Fly) by [superboySB](https://github.com/superboySB), and the panoramic planning and remote-controller waypoint modules are adapted from [YOPO_360](https://github.com/zwhhhhh9/YOPO_360) by [zwhhhhh9](https://github.com/zwhhhhh9). We also thank the developers of [CesiumJS](https://github.com/CesiumGS/cesium), [DA360](https://github.com/Insta360-Research-Team/DA360), and [YOPO](https://github.com/TJU-Aerial-Robotics/YOPO).
+We thank Differential Robotics for supporting the project and [Zipeng Dai](https://scholar.google.com/citations?user=e2c7Kt0AAAAJ) for technical guidance. The project builds upon [MindCloud_World_Fly](https://github.com/superboySB/MindCloud_World_Fly) by [superboySB](https://github.com/superboySB), and the panoramic planning and remote-controller waypoint modules are adapted from [YOPO_360](https://github.com/zwhhhhh9/YOPO_360) by [zwhhhhh9](https://github.com/zwhhhhh9). We also thank the developers of [CesiumJS](https://github.com/CesiumGS/cesium), [DA360](https://github.com/Insta360-Research-Team/DA360), and [YOPO](https://github.com/TJU-Aerial-Robotics/YOPO).
 
 ## License
 

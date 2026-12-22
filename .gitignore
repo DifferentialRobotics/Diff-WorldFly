@@ -22,3 +22,17 @@ experiment_data/raw/
 experiment_data/**/*.npz
 experiment_data/**/*.npy
 /.venv
+
+# Local credentials, model checkpoints and simulator evidence
+.env
+.env.*
+*.pth
+*.pt
+*.ckpt
+*.safetensors
+*.onnx
+flight-log-*.json
+*-flight-log-*.json
+*-flight-log-*.meta
+depth-audit.json
+depth-audit.png

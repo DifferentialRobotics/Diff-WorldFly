@@ -226,9 +226,7 @@ WORLDFLY_YOPO_STRATEGY=baseline ./start-all.sh
 
 ## 致谢
 
-本项目完成于微分智飞（Differential Robotics）实习期间，特别感谢 [戴子彭（Zipeng Dai）](https://scholar.google.com/citations?user=e2c7Kt0AAAAJ) 的悉心指导。项目基于 [superboySB](https://github.com/superboySB) 的 [MindCloud_World_Fly](https://github.com/superboySB/MindCloud_World_Fly) 开发，全景规划与遥控器航点模块基于 [zwhhhhh9](https://github.com/zwhhhhh9) 的 [YOPO_360](https://github.com/zwhhhhh9/YOPO_360) 改进。感谢 [CesiumJS](https://github.com/CesiumGS/cesium)、[DA360](https://github.com/Insta360-Research-Team/DA360) 与 [YOPO](https://github.com/TJU-Aerial-Robotics/YOPO) 的开源贡献。
-
-This work was conducted during the author's internship at Differential Robotics. We are especially grateful to [Zipeng Dai](https://scholar.google.com/citations?user=e2c7Kt0AAAAJ) for his invaluable mentorship. The project builds upon [MindCloud_World_Fly](https://github.com/superboySB/MindCloud_World_Fly) by [superboySB](https://github.com/superboySB), and the panoramic planning and remote-controller waypoint modules are adapted from [YOPO_360](https://github.com/zwhhhhh9/YOPO_360) by [zwhhhhh9](https://github.com/zwhhhhh9). We also thank the developers of [CesiumJS](https://github.com/CesiumGS/cesium), [DA360](https://github.com/Insta360-Research-Team/DA360), and [YOPO](https://github.com/TJU-Aerial-Robotics/YOPO).
+感谢微分智飞（Differential Robotics）的项目支持，感谢 [戴子彭（Zipeng Dai）](https://scholar.google.com/citations?user=e2c7Kt0AAAAJ) 的技术指导。项目基于 [superboySB](https://github.com/superboySB) 的 [MindCloud_World_Fly](https://github.com/superboySB/MindCloud_World_Fly) 开发，全景规划与遥控器航点模块基于 [zwhhhhh9](https://github.com/zwhhhhh9) 的 [YOPO_360](https://github.com/zwhhhhh9/YOPO_360) 改进。感谢 [CesiumJS](https://github.com/CesiumGS/cesium)、[DA360](https://github.com/Insta360-Research-Team/DA360) 与 [YOPO](https://github.com/TJU-Aerial-Robotics/YOPO) 的开源贡献。
 
 ## 许可证
 

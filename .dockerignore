@@ -18,3 +18,16 @@ models/
 .chrome-mindcloud-flight/
 .chrome-mindcloud-profile/
 *.pth
+.env
+.env.*
+**/.env
+**/.env.*
+**/*.pth
+**/*.pt
+**/*.ckpt
+**/*.safetensors
+**/*.onnx
+**/*flight-log-*.json
+**/*flight-log-*.meta
+**/depth-audit.*
+.dev-*.log

@@ -10,12 +10,16 @@ from pathlib import Path, PurePosixPath
 FORBIDDEN_PATHS = (
     re.compile(r"(^|/)(CLAUDE\.md|\.claude|\.codex)(/|$)", re.I),
     re.compile(r"(^|/)\.env(?:\..*)?$", re.I),
-    re.compile(r"(^|/)(flight-log-.*\.json|closed-loop-report\.json|perception-quality-report\.json)$", re.I),
+    re.compile(r"\.(?:pth|pt|ckpt|safetensors|onnx)$", re.I),
+    re.compile(r"(^|/)(?:.*-)?flight-log-.*\.(?:json|meta)$", re.I),
+    re.compile(r"(^|/)depth-audit\.(?:png|json)$", re.I),
+    re.compile(r"(^|/)(closed-loop-report\.json|perception-quality-report\.json)$", re.I),
     re.compile(r"(^|/).+-(?:manifest|anchors)\.json$", re.I),
     re.compile(r"^(?:models|experiment_data|artifacts|logs)/", re.I),
 )
 CONTENT_RULES = (
     ("private-key", re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----")),
+    ("google-api-key", re.compile(r"AIza[0-9A-Za-z_-]{35}")),
     ("jwt", re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b")),
     ("home-path", re.compile(r"(?:^|[\s'\"=:(])(?:/home/[^/\s]+|/Users/[^/\s]+)(?:/|\b)")),
     ("windows-user-path", re.compile(r"\b[A-Za-z]:\\Users\\[^\\\s]+\\")),
