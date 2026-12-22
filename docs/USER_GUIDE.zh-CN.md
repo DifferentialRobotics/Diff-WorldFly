@@ -136,13 +136,13 @@ SO3 进入时固定第一帧世界 yaw 参考。Roll/Pitch 按该固定世界航
 ### 系统连接检查
 
 ~~~bash
-./scripts/launch.sh --input-status
+./scripts/setup-input.sh --status
 ~~~
 
 若提示权限不足：
 
 ~~~bash
-./scripts/launch.sh --setup-input
+./scripts/setup-input.sh --install
 ~~~
 
 完成后重新插拔设备；用户组变化可能需要重新登录。
