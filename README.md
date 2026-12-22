@@ -112,8 +112,8 @@
 | ------------ | ----------------- | -------------------------------------------------------------------- |
 | 场景与任务   | 浏览器            | 渲染三维城市，接收固定航点或遥控器滚动航点                           |
 | 全景感知     | 浏览器 + 本机 GPU | 六面相机拼接 384×192 全景图，DA360 估计相对视差并按标定参数换算深度 |
-| 局部规划     | 本机 GPU          | YOPO360 评估 72 条候选轨迹，输出代价最低的 Poly5 轨迹                   |
-| 控制与动力学 | 浏览器            | SO3 控制器跟踪轨迹，200 Hz 积分动力学并检测碰撞                      |
+| 局部规划     | 本机 GPU          | YOPO360 评估 72 个候选轨迹基元，输出所选轨迹的终端状态                   |
+| 控制与动力学 | 浏览器            | 拟合五次多项式轨迹，按 5 ms 仿真步长执行 SO3 控制和动力学更新                      |
 
 推理服务默认监听 `127.0.0.1:5688`。接口与数据流详见[系统架构文档](docs/ARCHITECTURE.zh-CN.md)；矢量源文件见 [SVG](docs/assets/architecture/diff-worldfly-architecture.svg) 与[技术细节图](docs/assets/architecture/diff-worldfly-system-architecture.svg)。
 
@@ -160,7 +160,7 @@ python3 scripts/serve.py 8080
 3. 在 **SO3** 模式下按住 **G** 点击目标设置航点，滚轮调整目标高度；也可直接点击左下角小地图。
 4. 按 **C** 取消导航。
 
-固定航点会提前减速。飞机在目标附近停稳后就地悬停，避免为小幅偏差折返。
+固定航点采用提前制动与到点悬停。默认跟踪器 **D** 在轨迹接续时检查跟踪偏差，并补偿阻力。可在网址末尾添加 `&trackingMode=E` 试用简化模型预测控制，或用 `&trackingMode=A` 复现直接加速度基准。网址不含查询参数时，将 `&` 换成 `?`。详见[控制器对照与复现方法](docs/TRACKING.zh-CN.md)。
 
 界面默认英文，可在启动页或 **Tab** 设置中切换为简体中文。
 
@@ -204,9 +204,11 @@ WORLDFLY_YOPO_STRATEGY=baseline ./scripts/start-all.sh
 </details>
 
 <details>
-<summary><b>闭环飞行指标</b></summary>
+<summary><b>历史演示飞行指标</b></summary>
 <br>
 
+
+下表记录两次历史演示。200 Hz 表示仿真控制频率，视觉规划更新频率随渲染和推理耗时变化。
 
 | 飞行记录          | 到达目标 | 碰撞 | 轨迹更新频率 | 采集至执行延迟 (p95) |
 | ----------------- | :------: | :--: | :----------: | :------------------: |
@@ -225,7 +227,7 @@ WORLDFLY_YOPO_STRATEGY=baseline ./scripts/start-all.sh
 | [部署指南](docs/SETUP.zh-CN.md)                                 | 环境配置、模型权重、启动与停止            |
 | [操作指南](docs/USER_GUIDE.zh-CN.md)                            | 飞行模式、按键与遥控器、常见问题          |
 | [系统架构](docs/ARCHITECTURE.zh-CN.md)                          | 模块划分、数据流与接口定义                |
-| [控制器与深度模型对照](docs/TRACKING.zh-CN.md)                  | DA360 与 DAP 预览、同图测距和受阻航线评测 |
+| [控制器与深度模型对照](docs/TRACKING.zh-CN.md)                  | 跟踪器选择、采集调度、同图测距和受阻航线评测 |
 | [规划策略](docs/yopo-strategy-selection.md)                     | YOPO360 策略参数与选择                       |
 | [深度标定](docs/research/da360-sim-calibration/README.zh-CN.md) | DA360 标定方法与数据                      |
 
