@@ -420,6 +420,7 @@ export class FlightLogger {
             guard: drone.navigationGuard ? {
                 mode: drone.navigationGuard.mode, clearanceM: drone.navigationGuard.clearance,
                 speedLimitMps: drone.navigationGuard.limit,
+                visual: drone.navigationGuard.observation ?? null,
             } : null,
             groundSpeed: Math.round((drone.groundSpeed || 0) * 100) / 100,
             mode: drone.flightMode || '',

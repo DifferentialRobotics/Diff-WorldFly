@@ -52,15 +52,32 @@ export class NavigationGuard {
     }
 
     update(frame, state, goal, now) {
+        // Keep evidence independent of the active controller. A missing return
+        // in the horizontal scan is unknown, never a guarantee of free space.
+        const clearance = scanClearance(frame, state, goal, now);
+        const age = now - frame?.capturedAt;
+        const margin = state.collisionRadius + 0.6;
+        this.observation = {
+            frameId: frame?.frameId ?? null,
+            ageMs: Number.isFinite(age) ? Math.round(age) : null,
+            forwardM: clearance,
+            estimatedLimitMps: clearance === null ? null : stoppingSpeed(clearance, margin),
+        };
         if (this.mode !== 'vision') return;
-        const clearance = scanClearance(frame,state,goal,now);
         if (clearance !== null) {
             this.lastSample = frame.capturedAt;
             this.clearance = clearance;
-            this.limit = stoppingSpeed(clearance, state.collisionRadius + 0.6);
-        } else if (this.lastSample === null || now-this.lastSample > 500) {
+            this.limit = this.observation.estimatedLimitMps;
+            this.lastValidLimit = this.limit;
+        } else if (this.lastSample === null || now < this.lastSample || now-this.lastSample >= 500) {
             this.limit = 0;
             this.clearance = null;
+            this.lastSample = null;
+        } else if (now - this.lastSample > 250) {
+            // Fade the last cap across the existing 250–500 ms dropout window.
+            // Always derive it from the last valid sample, independent of FPS.
+            this.clearance = null;
+            this.limit = this.lastValidLimit * (500 - (now - this.lastSample)) / 250;
         }
     }
 

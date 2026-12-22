@@ -99,7 +99,9 @@ logger.recordPerception({
     frameId: 4, goalId: 'old-goal', generation: 0,
     mode: 'depth-preview', outcome: 'stale', dropReason: 'cross-session-display',
 });
+const visual = {frameId: 21, ageMs: 145, forwardM: 8, estimatedLimitMps: 7};
 const drone = {
+    navigationGuard: {mode: 'contact', limit: null, clearance: null, observation: visual},
     x: 0, y: 20, z: 0, vx: 0, vy: 0, vz: 0,
     yaw: 0, pitch: 0, roll: 0, pitchRate: 0, rollRate: 0, yawRate: 0,
     thrustOutput: 0, groundSpeed: 0, flightMode: 'so3', _yopoPolyX: {},
@@ -212,6 +214,8 @@ assert.deepEqual(log.navigationSession, { goalId: 'goal-1', generation: '1' });
 assert.equal(log.schemaVersion, 2);
 assert.ok(log.startTime <= log.endTime);
 assert.ok(Number.isFinite(log.frames[0].recordedAtMs));
+assert.deepEqual(log.frames[0].guard.visual, visual);
+assert.equal(log.frames[0].guard.speedLimitMps, null);
 assert.equal(log.frames[0].control.commandType, 'DIRECT_ACCELERATION');
 assert.equal(log.frames[0].control.frame, 'sim-world-y-up');
 assert.deepEqual(log.frames[0].control.referenceVelocity, { x: 12, y: 0.1, z: 3 });
