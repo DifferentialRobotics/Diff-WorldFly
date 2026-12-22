@@ -159,3 +159,5 @@ __NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia \
 固定航点日志的 `frames[].guard.visual` 记录控制更新前的全景帧号、采集帧龄（毫秒）、沿水平运动方向估计的净空（米）和对应的估计限速（米/秒）。低速时使用目标方向。可按 `frameId` 与 `perception` 对齐，再按 `recordedAtMs` 查看接触前的变化。缺帧、帧龄超过 250 毫秒、没有有效回波或缺少米制标定时，净空及估计限速为 null。水平扫描不能覆盖所有屋顶、高差和细小障碍物。
 
 默认模式只记录这些估计，`guard.speedLimitMps` 仍为 null。实验模式 `navigationGuard=vision` 在有效观测中断时，从最后一帧采集后的 250 毫秒起线性降低限速，到 500 毫秒限速为零。该数值约束速度指令，实际减速受动力学限制。分析过期事件时按 `mode` 区分 `depth-preview` 显示延迟与 `planning` 规划丢帧。
+
+城市评测脚本会等待完整且未判定为过暗的全景输入，最长等待 120 秒。请保持可见测试窗口在前台，避免后台节流。静态评测保存与深度帧号匹配的推理输入，检查 `depth-audit.json` 中的 `frame.rgbFrameId`、`frame.frameId` 和 `frame.rgbReadyFaces`。全景亮度正常不能证明所有建筑已加载。若参考射线没有命中，不能据此评价测距精度。

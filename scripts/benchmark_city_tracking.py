@@ -26,6 +26,7 @@ def expose_goal(route):
                   "pending:l?.pending, processing:l?.processing, errors:l?.errorCount,"
                   "loaded:t?.tilesLoaded, ready:t?.statistics?.numberOfTilesWithContentReady,"
                   "position:[__drone.x,__drone.y,__drone.z]};};"
+                  "\nwindow.testInput = () => panoramaSensor._perceptionFrame;"
                   "\nwindow.testPolar = () => panoramaSensor.getDepthPolarScan();"
                   "\nwindow.testRay = (origin,dir) => {const status={};"
                   "const hit=world.pickLocalRay(origin,dir,20,status);"
@@ -59,19 +60,31 @@ def sample_route(page, goal, altitude):
 
 def audit_depth(page, path):
     # Static diagnostic only. Never feed the reference rays into the planner.
-    page.wait_for_function("()=>testPolar()?.scan?.metric", timeout=15000)
-    # Snapshot a stationary ERP in the browser using the flight upload profile.
-    frame, png = page.evaluate("""() => {
-        const rgb = document.getElementById('panorama-rgb-canvas');
-        if (rgb.width !== 384 || rgb.height !== 192) throw Error('Unexpected ERP size');
+    # Pair the frozen upload with its scan. The live canvas can already be
+    # several frames ahead by the time the response arrives.
+    pair = page.wait_for_function("""() => {
+        const f = testInput(), scan = testPolar();
+        if (!f || !scan?.scan?.metric || f.frameId !== scan.frameId ||
+            !f.rgbFrameComplete || testTiles().dark) return false;
+        return {f,scan};
+    }""", timeout=120000)
+    frame, png = pair.evaluate("""async ({f,scan}) => {
         const c = document.createElement('canvas');
-        c.width = 134;
-        c.height = 67;
+        c.width = f.projectionConfig.rgbWidth;
+        c.height = f.projectionConfig.rgbHeight;
         const ctx = c.getContext('2d', {alpha:false});
-        ctx.imageSmoothingQuality = 'medium';
-        ctx.drawImage(rgb,0,0,c.width,c.height);
-        return [testPolar(),c.toDataURL('image/png').split(',')[1]];
+        if (f.rgb.type === 'image/jpeg') {
+            const bitmap = await createImageBitmap(f.rgb);
+            ctx.drawImage(bitmap,0,0);
+            bitmap.close();
+        } else {
+            const rgba = new Uint8ClampedArray(await f.rgb.arrayBuffer());
+            ctx.putImageData(new ImageData(rgba, c.width, c.height),0,0);
+        }
+        return [{...scan, rgbFrameId:f.frameId, rgbTilesReady:f.rgbTilesReady,
+                 rgbReadyFaces:f.rgbReadyFaces}, c.toDataURL('image/png').split(',')[1]];
     }""")
+    pair.dispose()
     path.with_suffix('.png').write_bytes(base64.b64decode(png, validate=True))
     scan = frame['scan']
     rows = []
@@ -139,6 +152,8 @@ def run(page, args):
         print("spawn", spawn, flush=True)
         if args.observe:
             observe(page, args.output / 'observation', args.observe)
+        print("Waiting for a complete, non-dark panorama", flush=True)
+        page.wait_for_function("()=>testInput()?.rgbFrameComplete && !testTiles().dark", timeout=120000)
         if args.audit_depth:
             audit_depth(page, args.output / "depth-audit.json")
             if args.audit_only:
