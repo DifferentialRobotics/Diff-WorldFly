@@ -1731,8 +1731,17 @@ export class CesiumWorld {
                 runAnimations: true,
                 incrementallyLoadTextures: false,
                 shadows: Cesium.ShadowMode.DISABLED,
-                silhouetteColor: Cesium.Color.fromAlpha(Cesium.Color.CYAN, 0.8),
-                silhouetteSize: 1.0,
+                // Local fill preserves the aircraft texture when the sun is below
+                // the horizon. Leave scene lighting and sensor RGB unchanged.
+                silhouetteSize: 0,
+                customShader: new Cesium.CustomShader({
+                    fragmentShaderText: `
+                        void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
+                            vec3 base = material.diffuse + max(material.specular - vec3(0.04), vec3(0.0));
+                            material.emissive += 0.55 * base;
+                        }
+                    `,
+                }),
             },
             show: false,
         });

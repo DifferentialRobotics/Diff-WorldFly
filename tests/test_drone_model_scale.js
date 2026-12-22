@@ -78,5 +78,21 @@ assert(relErr <= TOLERANCE,
         `回归检查：旧默认 1.35 对应半径 ${oldRadius.toFixed(2)}m，本测试必须能拒绝它`);
 }
 
+// 单独检查第三人称模型的显示配置，避免恢复低分辨率下断续的青色描边。
+globalThis.window = { location: { search: '' } };
+const { CesiumWorld } = await import('../src/cesium-world.js');
+const world = Object.create(CesiumWorld.prototype);
+world.Cesium = {
+    CallbackProperty: class {},
+    ShadowMode: { DISABLED: 0 },
+    CustomShader: class { constructor(options) { Object.assign(this, options); } },
+};
+world.viewer = { entities: { add: options => options } };
+world.aircraftEntities = [];
+world._ensureAircraft();
+const model = world.aircraftModelEntity.model;
+assert(model.silhouetteSize === 0, '第三人称模型应关闭描边');
+assert(model.customShader?.fragmentShaderText.includes('material.emissive'), '机身应有独立的材质补光');
+
 console.log(`\n无人机模型尺寸测试: ${passed} passed, ${failed} failed`);
 process.exit(failed > 0 ? 1 : 0);
