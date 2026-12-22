@@ -27,6 +27,9 @@ def expose_goal(route):
                   "loaded:t?.tilesLoaded, ready:t?.statistics?.numberOfTilesWithContentReady,"
                   "position:[__drone.x,__drone.y,__drone.z]};};"
                   "\nwindow.testInput = () => panoramaSensor._perceptionFrame;"
+                  "\nwindow.testReady = () => {const f = testInput();"
+                  "return !!f?.rgbFrameComplete && f.rgbTilesReady && f.rgbReadyFaces === 6"
+                  " && !f.rgbTileError && !panoramaSensor.darkPanorama;};"
                   "\nwindow.testPolar = () => panoramaSensor.getDepthPolarScan();"
                   "\nwindow.testRay = (origin,dir) => {const status={};"
                   "const hit=world.pickLocalRay(origin,dir,20,status);"
@@ -65,7 +68,7 @@ def audit_depth(page, path):
     pair = page.wait_for_function("""() => {
         const f = testInput(), scan = testPolar();
         if (!f || !scan?.scan?.metric || f.frameId !== scan.frameId ||
-            !f.rgbFrameComplete || testTiles().dark) return false;
+            !testReady()) return false;
         return {f,scan};
     }""", timeout=120000)
     frame, png = pair.evaluate("""async ({f,scan}) => {
@@ -87,13 +90,16 @@ def audit_depth(page, path):
     pair.dispose()
     path.with_suffix('.png').write_bytes(base64.b64decode(png, validate=True))
     scan = frame['scan']
-    rows = []
+    directions = []
     for index, estimate in enumerate(scan['values']):
         angle = scan['angleStartDeg'] + index * scan['angleStepDeg']
         bearing = math.radians(angle - frame['captureYawDeg'])
         direction = dict(x=math.sin(bearing), y=0, z=-math.cos(bearing))
-        result = page.evaluate("([p,d])=>testRay(p,d)", [frame['capturePosition'],direction])
-        rows.append(dict(angle=angle, estimate=estimate, **result))
+        directions.append((angle, estimate, direction))
+    hits = page.evaluate("([p,dirs])=>dirs.map(d=>testRay(p,d))",
+                         [frame['capturePosition'], [row[2] for row in directions]])
+    rows = [dict(angle=angle, estimate=estimate, **hit)
+            for (angle, estimate, _), hit in zip(directions, hits, strict=True)]
     path.write_text(json.dumps(dict(frame=frame, rays=rows), indent=2))
     print("audit", len(rows), "bins,", sum(r['distance'] is not None for r in rows), "hits")
 
@@ -152,8 +158,8 @@ def run(page, args):
         print("spawn", spawn, flush=True)
         if args.observe:
             observe(page, args.output / 'observation', args.observe)
-        print("Waiting for a complete, non-dark panorama", flush=True)
-        page.wait_for_function("()=>testInput()?.rgbFrameComplete && !testTiles().dark", timeout=120000)
+        print("Waiting for six ready faces and a non-dark panorama", flush=True)
+        page.wait_for_function("()=>testReady()", timeout=120000)
         if args.audit_depth:
             audit_depth(page, args.output / "depth-audit.json")
             if args.audit_only:

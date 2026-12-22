@@ -160,4 +160,4 @@ __NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia \
 
 默认模式只记录这些估计，`guard.speedLimitMps` 仍为 null。实验模式 `navigationGuard=vision` 在有效观测中断时，从最后一帧采集后的 250 毫秒起线性降低限速，到 500 毫秒限速为零。该数值约束速度指令，实际减速受动力学限制。分析过期事件时按 `mode` 区分 `depth-preview` 显示延迟与 `planning` 规划丢帧。
 
-城市评测脚本会等待完整且未判定为过暗的全景输入，最长等待 120 秒。请保持可见测试窗口在前台，避免后台节流。静态评测保存与深度帧号匹配的推理输入，检查 `depth-audit.json` 中的 `frame.rgbFrameId`、`frame.frameId` 和 `frame.rgbReadyFaces`。全景亮度正常不能证明所有建筑已加载。若参考射线没有命中，不能据此评价测距精度。
+城市评测脚本会等待六面瓦片均就绪、无瓦片错误且未判定为过暗的全景输入，最长等待 120 秒。请保持可见测试窗口在前台，避免后台节流。静态评测保存与深度帧号匹配的推理输入，检查 `depth-audit.json` 中的 `frame.rgbFrameId`、`frame.frameId` 和 `frame.rgbReadyFaces`。全景亮度正常不能证明所有建筑已加载。若参考射线没有命中，不能据此评价测距精度。
