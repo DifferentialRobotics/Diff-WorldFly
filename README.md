@@ -33,7 +33,7 @@
 <tr>
 <td align="center" width="25%"><strong>真实城市场景</strong><br><sub>CesiumJS · Google 3D Tiles</sub></td>
 <td align="center" width="25%"><strong>360° 全景感知</strong><br><sub>六面相机 · DA360 深度估计</sub></td>
-<td align="center" width="25%"><strong>闭环自主避障</strong><br><sub>YOPO 局部规划 · SO3 轨迹跟踪</sub></td>
+<td align="center" width="25%"><strong>闭环自主避障</strong><br><sub>YOPO360 局部规划 · SO3 轨迹跟踪</sub></td>
 <td align="center" width="25%"><strong>多种操控方式</strong><br><sub>键鼠 · 手柄 · RadioMaster T8L</sub></td>
 </tr>
 </table>
