@@ -1,5 +1,6 @@
 """GPU-free contract tests for standalone and combined DA360 Flask apps."""
 
+import base64
 import io
 import json
 import os
@@ -393,6 +394,22 @@ class BackendContractTests(unittest.TestCase):
             "/depth", data=b"x" * 65, content_type="image/jpeg"
         )
         self.assertEqual(response.status_code, 413)
+
+    def test_tiff_rejected_before_inference_across_transports(self):
+        buf = io.BytesIO()
+        Image.new("RGB", (16, 8)).save(buf, "TIFF")
+        raw = buf.getvalue()
+        with self.clients() as clients:
+            for name, client in clients.items():
+                with self.subTest(server=name):
+                    for kwargs in (
+                        dict(data=raw, content_type="image/jpeg"),
+                        dict(data={"file": (io.BytesIO(raw), "photo.png")}),
+                        dict(json={"image": base64.b64encode(raw).decode("ascii")}),
+                    ):
+                        response = client.post("/depth", **kwargs)
+                        self.assertEqual(response.status_code, 400)
+                        self.assertIn("invalid image", response.get_json()["error"])
 
     def test_invalid_and_oversized_decoded_images_are_rejected(self):
         app = create_app(FakeDepthRunner())

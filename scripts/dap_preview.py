@@ -36,7 +36,7 @@ def create_app(preprocess, infer):
         if request.mimetype != 'text/plain':
             abort(415)
         try:
-            image = Image.open(io.BytesIO(request.get_data()))
+            image = Image.open(io.BytesIO(request.get_data()), formats=("JPEG",))
             if image.size != (134, 67) or image.format != 'JPEG':
                 abort(400)
             rgb = image.convert('RGB')

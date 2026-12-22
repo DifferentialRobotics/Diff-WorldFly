@@ -209,6 +209,11 @@ def load_torch_checkpoint(path, device):
         return torch.load(path, map_location=device, weights_only=False)
 
 
+# Limit decoder selection before parsing any uploaded content, including
+# multipart and base64 inputs whose media type cannot be trusted.
+UPLOAD_FORMATS = ("JPEG", "PNG", "WEBP")
+
+
 def decode_data_url(data_url):
     if not data_url:
         raise ValueError("empty image")
@@ -216,7 +221,7 @@ def decode_data_url(data_url):
         data_url = data_url.split(",", 1)[1]
     try:
         raw = base64.b64decode(data_url, validate=True)
-        image = Image.open(io.BytesIO(raw))
+        image = Image.open(io.BytesIO(raw), formats=UPLOAD_FORMATS)
         return _validate_input_image(image)
     except ValueError:
         raise
@@ -282,7 +287,7 @@ def decode_request_image(req):
     if req.files:
         first_file = next(iter(req.files.values()))
         try:
-            image = Image.open(first_file.stream)
+            image = Image.open(first_file.stream, formats=UPLOAD_FORMATS)
             return _validate_input_image(image)
         except ValueError:
             raise
@@ -294,7 +299,7 @@ def decode_request_image(req):
         return _decode_raw_rgba8(req)
     if content_type.startswith("image/") or content_type == "application/octet-stream":
         try:
-            image = Image.open(io.BytesIO(req.get_data()))
+            image = Image.open(io.BytesIO(req.get_data()), formats=UPLOAD_FORMATS)
             return _validate_input_image(image)
         except ValueError:
             raise
