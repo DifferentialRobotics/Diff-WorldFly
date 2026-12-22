@@ -156,6 +156,8 @@ python3 scripts/serve.py 8080
 3. 在 **SO3** 模式下按住 **G** 点击目标设置航点，滚轮调整目标高度；也可直接点击左下角小地图。
 4. 按 **C** 取消导航。
 
+固定航点会提前减速。飞机在目标附近停稳后就地悬停，避免为小幅偏差折返。
+
 界面默认英文，可在启动页或 **Tab** 设置中切换为简体中文。
 
 <details>
@@ -216,6 +218,7 @@ WORLDFLY_YOPO_STRATEGY=baseline ./start-all.sh
 | [部署指南](docs/SETUP.zh-CN.md) | 环境配置、模型权重、启动与停止 |
 | [操作指南](docs/USER_GUIDE.zh-CN.md) | 飞行模式、按键与遥控器、常见问题 |
 | [系统架构](docs/ARCHITECTURE.zh-CN.md) | 模块划分、数据流与接口定义 |
+| [控制器与深度模型对照](docs/TRACKING.zh-CN.md) | DA360 与 DAP 预览、同图测距和受阻航线评测 |
 | [规划策略](docs/yopo-strategy-selection.md) | YOPO 策略参数与选择 |
 | [深度标定](docs/research/da360-sim-calibration/README.zh-CN.md) | DA360 标定方法与数据 |
 

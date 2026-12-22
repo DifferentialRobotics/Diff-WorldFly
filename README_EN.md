@@ -156,6 +156,8 @@ Open <http://127.0.0.1:8080/>, enter your [Cesium ion Access Token](https://ion.
 3. In **SO3** mode, hold **G** and click a target to set a waypoint; scroll to adjust altitude, or click the minimap directly.
 4. Press **C** to cancel navigation.
 
+The drone slows down before a fixed waypoint and holds its stopping position within tolerance to avoid reversing for small corrections.
+
 <details>
 <summary><b>Remote Controller Mapping</b></summary>
 <br>
