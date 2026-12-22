@@ -10,7 +10,7 @@ from playwright.sync_api import sync_playwright
 
 
 URL = ("http://127.0.0.1:8080/?panoProfile=flight&perfProfile=demo30"
-       "&tileRequestsPerServer=12&panoramaTileSse=256&panoPreloadRequired=0"
+       "&tileRequestsPerServer=12&panoPreloadRequired=0"
        "&flightPreloadRadius=400&flightPreloadViewTimeoutMs=6500&flightPreloadViewAttempts=3")
 
 
@@ -23,13 +23,17 @@ def expose_goal(route):
                   "spawnPoint={x:0,y:spawnAltitudeMeters,z:0};world.updateSpawnMarker(spawnPoint);};"
                   "\nwindow.testTiles = () => {const t=world._panoramaTileset, l=world._panoramaTileLoadState;"
                   "return {frame: panoramaSensor._rgbFrameId, dark:panoramaSensor.darkPanorama,"
+                  "capturing:panoramaSensor.capturing, timeouts:panoramaSensor.captureTimeouts,"
+                  "retries:panoramaSensor.captureRetries, active:panoramaSensor.active,"
+                  "inputIssue:panoramaSensor.inputIssue, inputFrame:testInput()?.frameId,"
+                  "readyFaces:testInput()?.rgbReadyFaces, visible:document.visibilityState,"
                   "pending:l?.pending, processing:l?.processing, errors:l?.errorCount,"
                   "loaded:t?.tilesLoaded, ready:t?.statistics?.numberOfTilesWithContentReady,"
                   "position:[__drone.x,__drone.y,__drone.z]};};"
                   "\nwindow.testInput = () => panoramaSensor._perceptionFrame;"
                   "\nwindow.testReady = () => {const f = testInput();"
                   "return !!f?.rgbFrameComplete && f.rgbTilesReady && f.rgbReadyFaces === 6"
-                  " && !f.rgbTileError && !panoramaSensor.darkPanorama;};"
+                  " && !f.rgbTileError && !panoramaSensor.inputIssue;};"
                   "\nwindow.testPolar = () => panoramaSensor.getDepthPolarScan();"
                   "\nwindow.testRay = (origin,dir) => {const status={};"
                   "const hit=world.pickLocalRay(origin,dir,20,status);"
@@ -64,13 +68,14 @@ def sample_route(page, goal, altitude):
 def audit_depth(page, path):
     # Static diagnostic only. Never feed the reference rays into the planner.
     # Pair the frozen upload with its scan. The live canvas can already be
-    # several frames ahead by the time the response arrives.
+    # several frames ahead by the time the response arrives. Sample between
+    # animation frames too, before the next render advances the upload ID.
     pair = page.wait_for_function("""() => {
         const f = testInput(), scan = testPolar();
         if (!f || !scan?.scan?.metric || f.frameId !== scan.frameId ||
             !testReady()) return false;
         return {f,scan};
-    }""", timeout=120000)
+    }""", timeout=120000, polling=25)
     frame, png = pair.evaluate("""async ({f,scan}) => {
         const c = document.createElement('canvas');
         c.width = f.projectionConfig.rgbWidth;
@@ -124,9 +129,33 @@ def observe(page, folder, seconds):
             index += 1
 
 
+def wait_for_panorama(page, output):
+    # Sample in the page while waiting for a possibly brief all-ready frame.
+    # Only store numerical diagnostics, never request URLs or browser state.
+    page.evaluate("""() => {
+        window.panoramaSamples = [];
+        window.samplePanorama = () => panoramaSamples.push({...testTiles(), atMs:performance.now()});
+        samplePanorama();
+        window.panoramaTimer = setInterval(samplePanorama, 1000);
+    }""")
+    try:
+        page.wait_for_function("()=>testReady()", timeout=120000)
+    finally:
+        if not page.is_closed():
+            samples = page.evaluate("""() => {
+                clearInterval(panoramaTimer);
+                samplePanorama();
+                return panoramaSamples;
+            }""")
+            (output / "panorama-warmup.json").write_text(json.dumps(samples, indent=2))
+
+
 def run(page, args):
     page.route("**/src/main.js*", expose_goal)
-    page.goto(URL + "&navigationGuard=" + args.guard, wait_until="domcontentloaded")
+    url = (f"{URL}&navigationGuard={args.guard}&panoramaTileSse={args.panorama_sse}"
+           f"&panoRetainRequests={int(args.retain_requests)}")
+    print("Opening simulator", flush=True)
+    page.goto(url, wait_until="domcontentloaded")
     page.wait_for_function("typeof window.googleTilesFlightStart==='function'")
     if not page.is_visible("#cesium-token-clear"):
         raise RuntimeError("Set the ion token in the local browser profile first")
@@ -144,8 +173,10 @@ def run(page, args):
         page.click("#spawn-altitude-panel summary")
         page.check("#spawn-absolute")
     page.fill("#spawn-altitude-input", str(args.height))
+    print("Loading city", flush=True)
     page.keyboard.press("o")
     page.wait_for_selector("#view-choice-overlay", state="visible", timeout=600000)
+    print("Starting third-person view", flush=True)
     page.keyboard.press("2")
     page.wait_for_timeout(4000)
     original = page.input_value("#flight-mode-select")
@@ -159,7 +190,7 @@ def run(page, args):
         if args.observe:
             observe(page, args.output / 'observation', args.observe)
         print("Waiting for six ready faces and a non-dark panorama", flush=True)
-        page.wait_for_function("()=>testReady()", timeout=120000)
+        wait_for_panorama(page, args.output)
         if args.audit_depth:
             audit_depth(page, args.output / "depth-audit.json")
             if args.audit_only:
@@ -181,11 +212,18 @@ def run(page, args):
         goal = selected["goal"]
         print("route", selected, flush=True)
         for index, mode in enumerate(args.order):
+            guard = args.guards[index] if args.guards else args.guard
+            if args.guards:
+                page.evaluate("""mode => {
+                    const url = new URL(location.href);
+                    url.searchParams.set('navigationGuard', mode);
+                    history.replaceState(history.state, '', url);
+                }""", guard)
             if args.schedule:
                 available = page.evaluate("n=>testSchedule(n)", int(args.schedule[index]))
                 print("schedule", args.schedule[index], "overlay collection", available, flush=True)
             if args.overlap:
-                page.evaluate("flag=>testOverlap(flag)", args.overlap[index] == "1")
+                page.evaluate("flag=>testOverlap(flag)", int(args.overlap[index]))
             page.evaluate("testReset()")
             page.wait_for_timeout(1600)
             page.evaluate("(m)=>{__drone.trackingMode=m;__drone.cameraTiltAngle=-28}", mode)
@@ -210,7 +248,8 @@ def run(page, args):
                 path = path.with_name(f"{index:02d}-schedule{args.schedule[index]}-{path.name}")
             download.save_as(path)
             data = json.loads(path.read_text())
-            metadata = dict(guard=args.guard, origin=args.origin, spawn=spawn, initialSpeed=args.initial_speed, selected=selected,
+            metadata = dict(guard=guard, overlap=int(args.overlap[index]) if args.overlap else 0, origin=args.origin, spawn=spawn, initialSpeed=args.initial_speed, selected=selected,
+                            panoramaSse=args.panorama_sse, retainRequests=args.retain_requests,
                             candidates=candidates, order=args.order, index=index, schedule=args.schedule)
             path.with_suffix(".meta").write_text(json.dumps(metadata, indent=2))
             if data.get("trackingMode") != mode:
@@ -230,11 +269,18 @@ if __name__ == "__main__":
     parser.add_argument("--profile", type=Path, default=Path(".chrome-mindcloud-flight"))
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--chrome", default="/usr/bin/google-chrome")
-    parser.add_argument("--overlap", help="One 0 (serial) or 1 (overlap) per flight in --order")
+    parser.add_argument("--overlap", help="One 0 (serial), 1 (fixed overlap) 2 (adaptive overlap) or 3 (on reply) per flight in --order")
     parser.add_argument("--origin", type=float, nargs=2, metavar=("LON","LAT"), help="Fix the test origin instead of picking the screen center")
     parser.add_argument("--initial-speed", type=float, default=0, help="Simulated initial velocity toward goal (m/s)")
     parser.add_argument("--stress", action="store_true", help="Prefer flanked or obstructed routes among valid goals")
-    parser.add_argument("--guard", choices=["contact","vision","off"], default="contact")
+    guards = parser.add_mutually_exclusive_group()
+    choices = ["contact","vision","slide","detour","off"]
+    guards.add_argument("--guard", choices=choices, default="contact")
+    guards.add_argument("--guards", choices=choices, nargs="+", help="One guard per flight in --order")
+    parser.add_argument("--panorama-sse", type=float, default=256,
+                        help="Panorama tile screen-space error in pixels (4–1024)")
+    parser.add_argument("--retain-requests", action=argparse.BooleanOptionalAction, default=True,
+                        help="Retain outstanding tiles for a full six-face sweep")
     parser.add_argument("--visible", action="store_true", help="Use a desktop Chrome window and ANGLE OpenGL")
     parser.add_argument("--observe", type=int, default=0, metavar="SECONDS",
                         help="Record panorama, tile status and browser snapshots before testing")
@@ -244,6 +290,8 @@ if __name__ == "__main__":
     parser.add_argument("--height", type=float, default=30)
     parser.add_argument("--schedule", help="One digit per flight: 0 baseline, 1 overlay filtering, 2 scheduled render, 3 both")
     options = parser.parse_args()
+    if not 4 <= options.panorama_sse <= 1024:
+        parser.error("Panorama SSE must be in [4, 1024]")
     if options.observe < 0:
         parser.error('Observation time must be nonnegative')
     options.audit_depth |= options.audit_only
@@ -253,11 +301,13 @@ if __name__ == "__main__":
         parser.error("Use a finite height and an initial speed in [0,15]")
     if any(not math.isfinite(math.hypot(*g)) or math.hypot(*g) < 1 for g in [options.goal,*options.alternate]):
         parser.error("Use a finite goal at least one meter away")
+    if options.guards and len(options.guards) != len(options.order):
+        parser.error("Specify one guard per flight")
     if options.schedule is not None and (len(options.schedule) != len(options.order) or set(options.schedule) - set("0123")):
         parser.error("Specify one scheduling digit per flight")
     if options.overlap is not None and (len(options.overlap) != len(options.order)
-                                        or set(options.overlap) - set("01")):
-        parser.error("Specify one overlap digit per flight")
+                                        or set(options.overlap) - set("0123")):
+        parser.error("Specify one overlap digit (0, 1, 2 or 3) per flight")
     if not options.order or set(options.order) - set("ABCDE"):
         parser.error("Use A through E")
     options.output.mkdir(parents=True, exist_ok=True)

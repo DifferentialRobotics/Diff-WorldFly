@@ -1,3 +1,4 @@
+import { t } from './ui-language.js';
 import { reportUserError } from './error-report.js';
 import { demoPerformance } from './demo-performance.js?v=20260814-adaptive-a1';
 import { PerceptionFrame, normalizePlanningState } from './perception-frame.js';
@@ -19,6 +20,28 @@ export function nearBlackPanorama(rgba) {
         if (Math.max(rgba[i], rgba[i+1], rgba[i+2]) >= 16 && ++bright >= threshold) return false;
     }
     return true;
+}
+
+// A blank sky over an untextured grey parent tile easily passes a brightness
+// test. Look for horizontal variation around and below the ERP horizon. Only
+// classify low detail while tiles are incomplete: fully loaded water and fog
+// can be uniform too. No scene geometry enters the controller.
+export function panoramaInputIssue(rgba, width, height, tilesReady) {
+    if (nearBlackPanorama(rgba)) return 'panorama-too-dark';
+    if (tilesReady || width < 32 || height < 16) return null;
+    const start = Math.floor(height * 0.45);
+    const end = Math.ceil(height * 0.83);
+    const threshold = (width - 1) * (end - start) * 0.08;
+    let edges = 0;
+    for (let y = start; y < end; y++) {
+        for (let x = 1; x < width; x++) {
+            const i = (y * width + x) * 4;
+            if (Math.max(Math.abs(rgba[i] - rgba[i-4]),
+                Math.abs(rgba[i+1] - rgba[i-3]),
+                Math.abs(rgba[i+2] - rgba[i-2])) >= 6 && ++edges >= threshold) return null;
+        }
+    }
+    return 'panorama-loading';
 }
 
 function evenNumber(value) {
@@ -622,10 +645,14 @@ export class PanoramaSensor {
         this.active = false;
         this.capturing = false;
         this._captureProfile = initialCaptureProfile();
-        this._planningOverlap = urlNumber('planningOverlap', 0, 0, 1) === 1;
+        this._planningOverlap = urlNumber('planningOverlap', 0, 0, 3);
+        this._overlapDelayMs = 100;
         this._captureAbortController = null;
         this._captureIdlePromise = null;
         this._captureSequence = 0;
+        this.captureTimeouts = 0;
+        this.captureRetries = 0;
+        this._retryWithoutYield = false;
         this.depthPending = false;
         this.lastCaptureStartTime = 0;
         this.lastCaptureTime = 0;
@@ -633,6 +660,7 @@ export class PanoramaSensor {
         this._lastDepthRequestStartedAt = -Infinity;
         this.hasRgb = false;
         this.darkPanorama = false;
+        this.inputIssue = null;
         this.hasDepth = false;
         this._depthLatency = '';
         // YOPO planning
@@ -706,7 +734,7 @@ export class PanoramaSensor {
             this.rgbCanvas.height = PANORAMA_HEIGHT;
             this._drawPlaceholder(this.rgbCanvas, 'RGB PANORAMA');
         }
-        this._drawDepthPlaceholder('DA360 offline');
+        this._drawDepthPlaceholder(t('Waiting for depth'));
         this._setRgbStatus('idle');
         this._setDepthState('offline', 'not-connected');
     }
@@ -728,6 +756,7 @@ export class PanoramaSensor {
         }
         if (normalized === this._captureProfile) return normalized;
         const transitionReason = `${reason}:${this._captureProfile}->${normalized}`;
+        this._retryWithoutYield = false;
         this._abortActiveCapture(transitionReason);
         if (this._captureProfile === 'calibration' && normalized !== 'calibration') {
             // A raw/anchor bundle is valid only while the sensor remains in the
@@ -756,6 +785,7 @@ export class PanoramaSensor {
 
     reset() {
         const retainedDepth = this.hasDepth;
+        this._retryWithoutYield = false;
         this._abortActiveCapture('sensor-reset');
         this._abortActiveDepthRequest('sensor-reset');
         this._invalidateQueuedDepthPreviews();
@@ -770,6 +800,7 @@ export class PanoramaSensor {
         this._cancelDepthCatchup();
         this.hasRgb = false;
         this.darkPanorama = false;
+        this.inputIssue = null;
         this._lastDepthArray = null;
         this._yopoGeneration++;   // 取消/到达时递增，使在途响应过期
         this._planningEpoch++;
@@ -810,7 +841,7 @@ export class PanoramaSensor {
         this._depthPolarFrame = null;
         if (!retainedDepth) {
             this.hasDepth = false;
-            this._drawDepthPlaceholder('DA360 offline');
+            this._drawDepthPlaceholder(t('Waiting for depth'));
             this._setDepthLegend(null);
         }
         this._setRgbStatus('idle');
@@ -931,13 +962,14 @@ export class PanoramaSensor {
         };
     }
 
-    _snapshotRgbRgba(canvas) {
+    _snapshotRgbRgba(canvas, tilesReady) {
         const startedAt = performance.now();
         const upload = this._depthUploadCanvas(canvas);
         const ctx = upload.getContext('2d', { alpha: false, willReadFrequently: true });
         const image = ctx.getImageData(0, 0, upload.width, upload.height);
-        this.darkPanorama = nearBlackPanorama(image.data);
+        const inputIssue = panoramaInputIssue(image.data, upload.width, upload.height, tilesReady);
         return {
+            inputIssue,
             // Blob construction freezes this exact typed-array view before the
             // shared upload canvas can be overwritten by a newer capture.
             blob: new Blob([image.data], { type: RAW_RGBA8_CONTENT_TYPE }),
@@ -1002,7 +1034,7 @@ export class PanoramaSensor {
         Object.defineProperty(context, 'rawRgbPayload', {
             enumerable: true,
             get: () => {
-                if (!rawRgbPayload) rawRgbPayload = this._snapshotRgbRgba(canvas);
+                if (!rawRgbPayload) rawRgbPayload = this._snapshotRgbRgba(canvas, context.rgbTilesReady);
                 return rawRgbPayload;
             },
         });
@@ -1054,6 +1086,7 @@ export class PanoramaSensor {
         });
         return {
             frame,
+            inputIssue: encoded.inputIssue ?? null,
             jpegMs: encoded.jpegMs,
             uploadEncoding: encoded.uploadEncoding || 'jpeg',
         };
@@ -1116,7 +1149,12 @@ export class PanoramaSensor {
         // 全景采集：catch stuck captures, skip if busy
         if (this.capturing) {
             if (this._captureProfile === 'flight'
+                && this._captureAbortController && !this._captureAbortController.signal.aborted
                 && now - this.lastCaptureStartTime > CAPTURE_STALL_TIMEOUT_MS) {
+                this.captureTimeouts++;
+                // A throttled timer between slices can repeatedly lose the race
+                // with this watchdog. Retry a fresh pose once without yielding.
+                this._retryWithoutYield = true;
                 this._abortActiveCapture('capture-timeout');
             }
             return;
@@ -1125,12 +1163,12 @@ export class PanoramaSensor {
         // produced its frozen RGB. Do not begin the next six-face capture until
         // anchors and raw output have both been bound to that frame.
         if (this._calibrationCapturePending) return;
-        // Overlap the next capture with the tail of inference. The existing
-        // request gate still serializes uploads. Keep at most one unsent RGB.
+        // Mode 2 targets the tail of recent requests. Keep one upload in
+        // flight and at most one unsent RGB, including during a slow reply.
         if (this._compactPlanningCapture() && (this._depthGate || this.depthPending)) {
             const req = this._activeDepthRequest;
-            if (!this._planningOverlap || !req?.fetchStarted || req.mode !== 'planning' || !this._isRequestNavigationCurrent(req)
-                || this._rgbFrameId !== req.frameId || now - req.fetchStartedAtMs < 55) return;
+            if (!this._planningOverlap || this._planningOverlap === 3 || !req?.fetchStarted || req.mode !== 'planning' || !this._isRequestNavigationCurrent(req)
+                || this._rgbFrameId !== req.frameId || now - req.fetchStartedAtMs < (this._planningOverlap === 2 ? this._overlapDelayMs : 55)) return;
         }
         const captureIntervalMs = this._planningPaused ? 100 : demoPerformance.captureIntervalMs(
             this._desiredDepthMode(),
@@ -1353,7 +1391,7 @@ export class PanoramaSensor {
 
     /** Latest numerical 360-depth scan, tied to the frozen RGB capture yaw. */
     getDepthPolarScan() {
-        return this._depthPolarFrame;
+        return this.inputIssue ? null : this._depthPolarFrame;
     }
 
     _desiredDepthMode() {
@@ -1375,8 +1413,11 @@ export class PanoramaSensor {
     }
 
     _isRequestNavigationCurrent(request) {
+        return this._activeDepthRequest === request && this._matchesNavigation(request);
+    }
+
+    _matchesNavigation(request) {
         if (!request) return false;
-        if (this._activeDepthRequest !== request) return false;
         if (request.generation !== this._yopoGeneration) return false;
         if (request.planningEpoch !== this._planningEpoch) return false;
         if (request.goalId !== this._goalId) return false;
@@ -1556,6 +1597,19 @@ export class PanoramaSensor {
         }, Math.max(0, deadlineAt - now));
     }
 
+    _requestNextCapture(request, simTime) {
+        // Dispatch only after committing the reply, so the next pose can use
+        // the newly installed trajectory. Never run physics from this callback.
+        if (this._planningOverlap !== 3 || !Number.isFinite(simTime)) return;
+        queueMicrotask(() => {
+            if (this._planningOverlap !== 3 || !this._compactPlanningCapture()
+                || !this._matchesNavigation(request) || this._planningPaused
+                || this._depthGate || this.depthPending || this.capturing
+                || this._rgbFrameId !== request.frameId || !this._shouldRun()) return;
+            this.onPlanningSlot?.(simTime);
+        });
+    }
+
     _releaseDepthRequest(request) {
         if (this._activeDepthRequest !== request) return false;
         if (request.timeoutHandle !== null && request.timeoutHandle !== undefined) {
@@ -1656,7 +1710,7 @@ export class PanoramaSensor {
         if (ownsCurrentUi) {
             this._setDepthState(desiredMode, `stale:${reason}`, { outcome: 'stale' });
         }
-        if (reason === 'planning-frame-too-old') {
+        if (reason === 'planning-frame-too-old' || reason === 'panorama-too-dark' || reason === 'panorama-loading') {
             this._logStaleSummary(request, reason);
         } else {
             console.log(
@@ -1770,10 +1824,13 @@ export class PanoramaSensor {
                 : typeof world.capturePanoramaAsync === 'function'
                 ? world.capturePanoramaAsync.bind(world)
                 : world.capturePanorama.bind(world);
-            const result = await capture(transform, {
-                ...this.getCaptureOptions({ profile: captureProfile }),
-                signal: captureController.signal,
-            });
+            const options = this.getCaptureOptions({ profile: captureProfile });
+            if (this._retryWithoutYield && captureProfile === 'flight') {
+                this._retryWithoutYield = false;
+                this.captureRetries++;
+                options.facesPerSlice = 6;
+            }
+            const result = await capture(transform, { ...options, signal: captureController.signal });
             if (captureController.signal.aborted) {
                 const abortError = new Error('panorama capture aborted');
                 abortError.name = 'AbortError';
@@ -1944,9 +2001,10 @@ export class PanoramaSensor {
             const drawStartedAt = performance.now();
             ctx.drawImage(decoded, 0, 0, this.depthCanvas.width, this.depthCanvas.height);
             if (timings) timings.depthDrawMs = performance.now() - drawStartedAt;
-            // A delayed preview must never rewind a newer numerical scan.
-            if (commitPolarFrame && (!this._depthPolarFrame
-                || request.requestId >= this._depthPolarFrame.requestId)) {
+            // An image-only preview cannot invalidate ranges from the same request.
+            if (commitPolarFrame && !this.inputIssue && (!this._depthPolarFrame
+                || request.requestId > this._depthPolarFrame.requestId
+                || (polarFrame && request.requestId === this._depthPolarFrame.requestId))) {
                 this._depthPolarFrame = polarFrame;
             }
             this._lastRenderedRequestId = request.requestId;
@@ -2031,7 +2089,7 @@ export class PanoramaSensor {
             planningEpoch: frameContext.planningEpoch,
             goalId: this._goalId,
             mode,
-            goal: this._yopoGoal ? { ...this._yopoGoal } : null,
+            goal: this._yopoGoal ? { ...(this.getLocalGoal?.() ?? this._yopoGoal) } : null,
             frameContext,
             perceptionFrame: null,
             controller: new AbortController(),
@@ -2098,8 +2156,13 @@ export class PanoramaSensor {
             this._perceptionFrame = frame;
             request.jpegMs = finiteNumberOrNull(materialized.jpegMs);
             request.uploadEncoding = materialized.uploadEncoding;
-            if (request.uploadEncoding === 'rgba8' && this.darkPanorama && request.mode === 'planning') {
-                this._markStale(request, 'panorama-too-dark');
+            if (this._isRequestSessionCurrent(request)) {
+                this.inputIssue = materialized.inputIssue ?? null;
+                this.darkPanorama = this.inputIssue === 'panorama-too-dark';
+                if (this.inputIssue) this._depthPolarFrame = null;
+            }
+            if (materialized.inputIssue) {
+                this._markStale(request, materialized.inputIssue);
                 return false;
             }
             const blob = frame.rgb;
@@ -2201,6 +2264,14 @@ export class PanoramaSensor {
             request.payloadParsedAtMs = payloadParsedAt;
             request.ageAtJsonParsedMs = payloadParsedAt - frame.capturedAt;
             request.serverMs = finiteNumberOrNull(payload.latency_ms);
+            if (this._planningOverlap === 2 && request.mode === 'planning'
+                && this._isRequestNavigationCurrent(request)) {
+                // Aim to finish capture as the response arrives. If the page
+                // stalls, wait longer on the next cycle instead of queuing stale RGB.
+                const captureLead = Math.min(25, Math.max(5, request.ageAtFetchStartMs));
+                const target = Math.min(200, Math.max(55, payloadParsedAt - fetchStartedAt - captureLead));
+                this._overlapDelayMs += 0.3 * (target - this._overlapDelayMs);
+            }
             request.da360Ms = finiteNumberOrNull(
                 payload.timings_ms?.da360_ms ?? payload.timings_ms?.infer_ms
             );
@@ -2610,6 +2681,7 @@ export class PanoramaSensor {
                 this._releaseDepthRequest(request);
                 this._emitPerceptionMetrics(makeMetrics({ outcome }));
                 recordCycle(performance.now(), trajectoryApplyMs);
+                if (trajectoryApplied) this._requestNextCapture(request, frame.captureSimTimeS);
 
                 const emitDisplayMetrics = ({
                     depthPreviewCommitted,
@@ -2889,6 +2961,7 @@ export class PanoramaSensor {
         this._planningEpoch++;
         this._planningPaused = false;
         this._planningPauseReason = null;
+        this._overlapDelayMs = 100;
         this._goalId = `goal-${++this._goalSequence}`;
         this._yopoGoal = Object.freeze({ ...goal });
         this._navigationMode = 'active';

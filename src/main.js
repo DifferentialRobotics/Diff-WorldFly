@@ -315,7 +315,11 @@ function updatePanoramaReadinessIndicator() {
     let displayState;
     let label;
     let title;
-    if (panoramaSensor?.darkPanorama) {
+    if (panoramaSensor?.inputIssue === 'panorama-loading') {
+        displayState = 'partial';
+        label = t('RGB loading');
+        title = waypointWarning('panorama-loading');
+    } else if (panoramaSensor?.darkPanorama) {
         displayState = 'partial';
         label = t('RGB too dark');
         title = t('Panorama too dark · Wait for tiles before setting a waypoint');
@@ -565,6 +569,14 @@ async function preloadPanoramaBeforeFlight() {
     const captureOptions = panoramaSensor.getCaptureOptions({ preload: strictPreload });
     const options = {
         ...captureOptions,
+        // On a cold cache, re-render each direction briefly while its
+        // tiles are still arriving. Only do this at spawn.
+        ...(!strictPreload && captureOptions.profile === 'flight' ? {
+            captureAnyway: false,
+            tileTimeoutMs: 600,
+            tileQuietMs: 0,
+            continueOnTileTimeout: true,
+        } : {}),
         timeoutMs: strictPreload
             ? Math.max(
                 Number(captureOptions.timeoutMs) || 0,
@@ -591,8 +603,8 @@ async function preloadPanoramaBeforeFlight() {
             (async () => {
                 const warmup = warmPanoramaViewerInBackground();
                 if (warmup) await warmup;
-                await world.preloadPanoramaAtTransform(transform, warmPassOptions);
-                await new Promise(resolve => window.setTimeout(resolve, 750));
+                const first = await world.preloadPanoramaAtTransform(transform, warmPassOptions);
+                if (!strictPreload && first?.complete && first.allFacesTileReady) return first;
                 setProgress('Capturing 360 panorama sensor · pass 2/2...');
                 return world.preloadPanoramaAtTransform(transform, options);
             })(),
@@ -758,8 +770,8 @@ function tryBeginFixedGoal(horizontal, options = {}) {
         return false;
     }
 
-    if (panoramaSensor?.darkPanorama) {
-        showWaypointWarning('panorama-too-dark');
+    if (panoramaSensor?.inputIssue) {
+        showWaypointWarning(panoramaSensor.inputIssue);
         return false;
     }
 
@@ -921,7 +933,7 @@ function beginNavigationSession(goal, navigationKind = 'fixed') {
     rejectedWaypoint = null;
     const guardMode = new URLSearchParams(window.location.search).get('navigationGuard');
     drone.navigationGuard = navigationKind === 'fixed' && guardMode !== 'off'
-        ? new NavigationGuard(guardMode === 'vision' ? 'vision' : 'contact') : null;
+        ? new NavigationGuard(['vision', 'slide', 'detour'].includes(guardMode) ? guardMode : 'contact') : null;
     world?.showGoalMarker(goal);
     // 目标高度即 YOPO 的高度平面，服务端会把轨迹末端拉到该平面。
     const goalId = panoramaSensor.setYopoGoal(goal, navigationKind);
@@ -960,8 +972,8 @@ function rcRollingChannels(input) {
 
 function updateRcRollingNavigation(input, now) {
     if (panoramaSensor?.dapPreview) return;
-    if (panoramaSensor?.darkPanorama) {
-        stopRcRollingNavigation('panorama-too-dark');
+    if (panoramaSensor?.inputIssue) {
+        stopRcRollingNavigation(panoramaSensor.inputIssue);
         return;
     }
     const channels = rcRollingChannels(input);
@@ -1245,6 +1257,16 @@ function startFlight(viewMode = 'first') {
 
     // Wire YOPO: depth → YOPO plan → drone trajectory
     if (panoramaSensor) {
+        panoramaSensor.getLocalGoal = () => drone?.navigationGuard?.localGoal;
+        panoramaSensor.onPlanningSlot = previousTime => {
+            if (mode !== 'flight' || !drone?._idealGoal || drone.flightMode !== 'so3'
+                || drone.getYopoTrajectoryIntakeDisposition().outcome === 'ignored') return;
+            const state = drone.getYopoPlanningState();
+            if (!(state.simTimeS > previousTime)) return;
+            const { panoramaTransform } = flightPanoramaPose(drone.getBodyTransform());
+            panoramaSensor.setYopoPose(state, state.yaw);
+            panoramaSensor.update(world, panoramaTransform, performance.now());
+        };
         panoramaSensor.onYopoResult = (endstate, trajTime, context = null) => {
             const session = panoramaSensor.getNavigationSession?.();
             if (
@@ -1448,6 +1470,16 @@ function gameLoop(now) {
     requestAnimationFrame(gameLoop);
 }
 
+function flightPanoramaPose(bodyTransform) {
+    // Level panorama horizon if checkbox enabled (default on, like YOPO use_leveled_depth)
+    const panoLevelEl = document.getElementById('pano-level-toggle');
+    const useLeveled = panoLevelEl ? panoLevelEl.checked : true;
+    const panoramaTransform = useLeveled && drone.getLeveledPanoramaTransform
+        ? drone.getLeveledPanoramaTransform()
+        : (drone.getPanoramaTransform ? drone.getPanoramaTransform() : bodyTransform);
+    return { panoramaTransform, useLeveled };
+}
+
 function updateFlight(dt) {
     if (!drone || !controller || !world) return;
 
@@ -1555,12 +1587,7 @@ function updateFlight(dt) {
         world.setCameraFromDroneTransform(cameraTransform, getCameraHFov(now));
     }
 
-    // Level panorama horizon if checkbox enabled (default on, like YOPO use_leveled_depth)
-    const panoLevelEl = document.getElementById('pano-level-toggle');
-    const useLeveled = panoLevelEl ? panoLevelEl.checked : true;
-    const panoramaTransform = useLeveled && drone.getLeveledPanoramaTransform
-        ? drone.getLeveledPanoramaTransform()
-        : (drone.getPanoramaTransform ? drone.getPanoramaTransform() : bodyTransform);
+    const { panoramaTransform, useLeveled } = flightPanoramaPose(bodyTransform);
     if (!updateFlight._loggedPanoMode) {
         console.log(`[pano] leveled=${useLeveled} method=${useLeveled && drone.getLeveledPanoramaTransform ? 'getLeveledPanoramaTransform' : 'getPanoramaTransform'}`);
         updateFlight._loggedPanoMode = true;

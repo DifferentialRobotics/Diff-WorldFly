@@ -236,7 +236,7 @@ const { waypointWarning } = await import('../src/ui-language.js');
 globalThis.document = {documentElement: {lang:'zh-CN'}};
 for (const reason of ['invalid-position', 'surface-unresolved', 'goal-inside-surface',
     'clearance-query-failed', 'goal-clearance-obstructed', 'no-surface',
-    'stale-scan', 'outside-radar', 'preview-only', 'panorama-too-dark']) {
+    'stale-scan', 'outside-radar', 'preview-only', 'panorama-loading', 'panorama-too-dark']) {
     const chinese = waypointWarning(reason);
     assert.match(chinese, /\p{Script=Han}/u);
     assert.notEqual(chinese, waypointWarning('unknown'));

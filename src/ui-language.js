@@ -4,6 +4,8 @@ const zh = {
     'Flight request failed': '无法连接本机推理服务，请检查服务是否运行',
     'Failed to fetch': '网络请求失败，请检查连接',
     'All views captured. Waiting for map detail.': '全景已采集，正在加载地图细节。',
+    'RGB loading': '全景加载中',
+    'Waiting for depth': '等待深度数据',
     'RGB too dark': '全景过暗',
     'Panorama too dark · Wait for tiles before setting a waypoint': '全景图过暗，请等待瓦片加载后重新设点',
     'Depth model': '深度模型',
@@ -219,6 +221,7 @@ const waypointWarnings = {
     'stale-scan': ['Wait for fresh depth data before selecting a radar waypoint.', '小地图深度数据尚未更新，请稍后重新选点。'],
     'outside-radar': ['Click inside the radar circle.', '请在小地图圆圈内选点。'],
     'preview-only': ['DAP is preview only. Select DA360 at startup for waypoint flight.', 'DAP 仅支持预览。请在启动页选择 DA360 后再使用航点飞行。'],
+    'panorama-loading': ['Panorama detail is still loading. Wait for buildings or terrain to appear before choosing a waypoint.', '全景细节加载中，请等建筑或地形显示后再设航点。'],
     'panorama-too-dark': ['Panorama too dark. Wait for map detail and try again.', '全景过暗，请等待地图细节加载后重新选点。'],
 };
 

@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 /** Six-face capture yields between configurable face slices and honors AbortSignal. */
 let yieldCount = 0;
 globalThis.window = {
@@ -144,6 +145,38 @@ const { CesiumWorld } = await import('../src/cesium-world.js?scheduler-test');
         || demo.skipLevelOfDetail !== false) {
         throw new Error('demo30 panorama profile violated parent-first lean streaming');
     }
+}
+
+// Consecutive renders belong to different faces. Simulate the cancellation
+// check in Cesium 1.117, including a tile leaving the entire panorama.
+{
+    const world = Object.create(CesiumWorld.prototype);
+    world.Cesium = {VERSION:'1.117'};
+    const tile = {_touchedFrame: 10};
+    const tileset = {
+        _requestedTilesInFlight: [tile],
+        postPassesUpdate({frameNumber, fail}) {
+            if (fail) throw new Error('render failed');
+            return frameNumber - this._requestedTilesInFlight[0]._touchedFrame >= 1;
+        },
+    };
+    const original = tileset.postPassesUpdate;
+    const other = {...tileset};
+    world._configurePanoramaTileset(tileset);
+    const hook = tileset.postPassesUpdate;
+    world._configurePanoramaTileset(tileset);
+    assert.equal(tileset.postPassesUpdate, hook);
+    for (let frameNumber = 11; frameNumber < 16; frameNumber++) {
+        assert.equal(tileset.postPassesUpdate({frameNumber}), false);
+        assert.equal(tile._touchedFrame, 10);
+    }
+    assert.equal(tileset.postPassesUpdate({frameNumber:16}), true);
+    assert.throws(() => tileset.postPassesUpdate({frameNumber:12, fail:true}), /render failed/);
+    assert.equal(tile._touchedFrame, 10);
+    assert.equal(other.postPassesUpdate, original);
+    world.Cesium.VERSION = 'unknown';
+    world._configurePanoramaTileset(other);
+    assert.equal(other.postPassesUpdate, original);
 }
 
 function harness() {
@@ -558,6 +591,36 @@ for (const [facesPerSlice, expectedYields] of [[2, 2], [3, 1], [6, 0]]) {
         if (originalOffscreenCanvas === undefined) delete globalThis.OffscreenCanvas;
         else globalThis.OffscreenCanvas = originalOffscreenCanvas;
     }
+}
+
+// Simulate a throttled tab where yielding between faces exceeds the watchdog.
+{
+    const { PanoramaSensor } = await import('../src/panorama-sensor.js?stall-recovery');
+    const sensor = new PanoramaSensor();
+    sensor.setCaptureProfile('flight');
+    sensor.setActive(true);
+    sensor._shouldRequestDepth = () => false;
+    sensor._queueLatestDepthRequest = () => {};
+    const transform = {position:{x:0,y:43,z:0}};
+    const slices = [];
+    const world = {
+        async capturePanoramaIncrementalAsync(_, {facesPerSlice, signal}) {
+            slices.push(facesPerSlice);
+            if (slices.length === 1) {
+                await new Promise(resolve => signal.addEventListener('abort', resolve, {once:true}));
+            }
+            return new FakeCanvas();
+        },
+    };
+    const pending = sensor._capture(world, transform);
+    sensor.update(world, transform, sensor.lastCaptureStartTime + 1000);
+    await pending;
+    assert.equal(sensor.hasRgb, false, 'a timed-out capture cannot publish');
+    await sensor._capture(world, transform);
+    await sensor._capture(world, transform);
+    assert.ok(slices[0] < 6);
+    assert.deepEqual(slices, [slices[0], 6, slices[0]]);
+    assert.equal(sensor._rgbFrameId, 2);
 }
 
 console.log('\nPanorama scheduler/profile tests: all passed');

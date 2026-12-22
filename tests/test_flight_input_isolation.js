@@ -96,3 +96,34 @@ assert.equal(captures, 4);
 sensor._rgbFrameId++;
 sensor.update({}, {}, 11160);
 assert.equal(captures, 4);
+
+sensor._planningOverlap = 2;
+sensor._overlapDelayMs = 105;
+sensor._activeDepthRequest.frameId = sensor._rgbFrameId;
+sensor.update({}, {}, 11100);
+assert.equal(captures, 4);
+sensor.update({}, {}, 11110);
+assert.equal(captures, 5);
+sensor._rgbFrameId++;
+sensor.update({}, {}, 11200);
+assert.equal(captures, 5, 'adaptive overlap must not queue a second frame');
+
+sensor._planningOverlap = 3;
+sensor._depthGate = false;
+sensor._activeDepthRequest = null;
+const released = {
+    mode:'planning', frameId:sensor._rgbFrameId, generation:sensor._yopoGeneration,
+    planningEpoch:sensor._planningEpoch, goalId:sensor._goalId,
+};
+const slots = [];
+sensor.onPlanningSlot = t => slots.push(t);
+sensor._requestNextCapture(released, 1);
+await Promise.resolve();
+sensor._requestNextCapture(released, 2);
+sensor._depthGate = true;
+await Promise.resolve();
+sensor._depthGate = false;
+sensor._requestNextCapture(released, 3);
+sensor._yopoGeneration++;
+await Promise.resolve();
+assert.deepEqual(slots, [1]);

@@ -430,6 +430,39 @@ function rotateXZ(v, radians) {
     };
 }
 
+// CesiumJS 1.117 cancels a pending tile in postPassesUpdate after one
+// unvisited render. The sensor renders six directions on ONE viewer, so
+// allow the other five faces to pass before treating a tile as out of view.
+// Restrict the compatibility hook to this tileset and restore the real
+// traversal timestamps before the next render. Never patch Cesium globally.
+const panoramaRequestWindows = new WeakSet();
+function retainPanoramaRequests(tileset) {
+    if (panoramaRequestWindows.has(tileset)
+        || !Array.isArray(tileset._requestedTilesInFlight)
+        || typeof tileset.postPassesUpdate !== 'function') return;
+    const postPasses = tileset.postPassesUpdate;
+    tileset.postPassesUpdate = function (frameState) {
+        const current = frameState.frameNumber;
+        const pending = this._requestedTilesInFlight;
+        if (!Array.isArray(pending) || !pending.length) return postPasses.call(this, frameState);
+        const restore = [];
+        try {
+            for (const tile of pending) {
+                const touched = tile._touchedFrame;
+                const age = current - touched;
+                if (Number.isInteger(touched) && age > 0 && age < PANORAMA_FACE_DEFS.length) {
+                    restore.push(tile, touched);
+                    tile._touchedFrame = current;
+                }
+            }
+            return postPasses.call(this, frameState);
+        } finally {
+            for (let i = 0; i < restore.length; i += 2) restore[i]._touchedFrame = restore[i+1];
+        }
+    };
+    panoramaRequestWindows.add(tileset);
+}
+
 export class CesiumWorld {
     constructor(containerId, options = {}) {
         this.containerId = containerId;
@@ -2094,6 +2127,9 @@ export class CesiumWorld {
         };
         const baselineProfile = demoPerformance.config.profile === 'baseline';
         const leanStreaming = baselineProfile && this.panoramaLeanStreaming;
+        if (this.Cesium?.VERSION === '1.117' && urlNumber('panoRetainRequests', 1) !== 0) {
+            retainPanoramaRequests(tileset);
+        }
 
         // The hidden tileset supplies RGB and explicit calibration rays only.
         // Exclude it from automatic camera-height queries: on WebGL2 those

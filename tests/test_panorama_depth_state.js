@@ -82,7 +82,7 @@ globalThis.window = {
     clearTimeout: globalThis.clearTimeout.bind(globalThis),
 };
 
-const { PanoramaSensor, decodeDepthImageSource, nearBlackPanorama } = await import('../src/panorama-sensor.js?depth-state-test');
+const { PanoramaSensor, decodeDepthImageSource, nearBlackPanorama, panoramaInputIssue } = await import('../src/panorama-sensor.js?depth-state-test');
 const DEPTH_JPEG = 'data:image/jpeg;base64,AA==';
 const RELATIVE_POLAR_SCAN = Object.freeze({
     schema_version: 1,
@@ -747,9 +747,12 @@ async function nextTask() {
     sensor._lastPlanningPreviewFetchAt -= 501;
     globalThis.createImageBitmap = async () => fakeBitmap('sampled-preview');
     sensor.setYopoPose({ x: 2, y: 100, z: 0, vx: 1, vy: 0, vz: 0, simTimeS: 1.1 }, 0);
-    sensor.primeFromCaptureResult(new FakeCanvas('sampled-preview-third-rgb'));
+    sensor.primeFromCaptureResult(new FakeCanvas('sampled-preview-third-rgb'), 0, {
+        transform: { position: { x: 2, y: 100, z: 0 }, rotation: { x: 0, y: 0, z: 0 } },
+    });
     assert.equal(await sensor._requestDepth(sensor.rgbCanvas), true);
     await sensor._waitForDepthPreviewIdle();
+    assert.equal(sensor.getDepthPolarScan()?.requestId, 3, 'JPEG without ranges must preserve the same request’s numerical scan');
     assert.equal(planningUrls[2].searchParams.get('include_preview'), '0');
     assert.equal(previewUrls.length, 2,
         'independent preview sampling resumes after the 0.5 s demo cadence window');
@@ -2401,7 +2404,7 @@ for (const transition of ['profile-switch', 'goal-set']) {
         { face: 'up', readyWhenCopied: false },
         { face: 'down', readyWhenCopied: false },
     ];
-    assert.equal(sensor.primeFromCaptureResult({
+    const primePartial = () => assert.equal(sensor.primeFromCaptureResult({
         canvas: new FakeCanvas('partial-planning-rgb'),
         complete: true,
         // Legacy producers used `ready` for canvas completion. The explicit
@@ -2420,6 +2423,7 @@ for (const transition of ['profile-switch', 'goal-set']) {
         },
     }), true, 'partial RGB canvas should still be committed to the preview');
 
+    primePartial();
     const state = sensor.getDepthState();
     assert.equal(state.rgbFrameComplete, true);
     assert.equal(state.rgbTilesReady, false);
@@ -2458,7 +2462,25 @@ for (const transition of ['profile-switch', 'goal-set']) {
         return true;
     };
     sensor.onPerceptionMetrics = value => metrics.push(value);
-    assert.equal(await sensor._requestDepth(sensor.rgbCanvas), true);
+    // First capture is the untextured grey placeholder from FakeCanvas.
+    assert.equal(await sensor._requestDepth(sensor.rgbCanvas), false);
+    assert.equal(planningFetches, 0);
+    assert.equal(sensor.inputIssue, 'panorama-loading');
+    assert.equal(metrics.pop().dropReason, 'panorama-loading');
+    // Keep the same partial readiness, but supply a textured frame.
+    const originalRead = FakeContext2D.prototype.getImageData;
+    FakeContext2D.prototype.getImageData = (_x,_y,w,h) => {
+        const data = new Uint8ClampedArray(w*h*4).fill(128);
+        for (let i=0; i<data.length; i+=8) data[i]=200;
+        return {data};
+    };
+    try {
+        primePartial();
+        assert.equal(await sensor._requestDepth(sensor.rgbCanvas), true);
+        assert.equal(sensor.inputIssue, null);
+    } finally {
+        FakeContext2D.prototype.getImageData = originalRead;
+    }
     assert.equal(planningFetches, 1, 'partial tile readiness must not silently block YOPO');
     assert.equal(callbackContext.rgbTilesReady, false);
     assert.equal(callbackContext.rgbReadyFaces, 2);
@@ -2493,3 +2515,9 @@ for (let i = 3; i < pixels.length; i += 4) pixels[i] = 255;
 assert.equal(nearBlackPanorama(pixels), true);
 for (let i = 0; i < 5; ++i) pixels[4*i] = 16;
 assert.equal(nearBlackPanorama(pixels), false);
+
+const grey = new Uint8ClampedArray(134*67*4).fill(128);
+grey.fill(0,0,134*33*4);
+assert.equal(panoramaInputIssue(grey,134,67,false),'panorama-loading');
+assert.equal(panoramaInputIssue(grey,134,67,true),null);
+assert.equal(panoramaInputIssue(grey.fill(0),134,67,true),'panorama-too-dark');
