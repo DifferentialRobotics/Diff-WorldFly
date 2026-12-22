@@ -424,8 +424,8 @@ function easyAxisVelocity(axis, value, yawDeg = 0) {
 
 const SO3_ENDPOINT = [15, 0, 0, 2, 0, 0, 0, 0, 0];
 
-function readySo3Drone(endpoint = SO3_ENDPOINT, duration = 1.125) {
-    const drone = new Drone();
+function readySo3Drone(endpoint = SO3_ENDPOINT, duration = 1.125, mode) {
+    const drone = new Drone(mode);
     drone.flightMode = 'so3';
     drone.update(DT, input(), null); // apply the mode transition and latch hold
     const accepted = drone.setYopoTrajectory(endpoint, duration, { generation: 7 });
@@ -806,8 +806,9 @@ function readySo3Drone(endpoint = SO3_ENDPOINT, duration = 1.125) {
 }
 
 {
-    const nominal = readySo3Drone();
-    const displaced = readySo3Drone();
+    // A alone is a pure feedforward baseline. Other modes correct errors.
+    const nominal = readySo3Drone(SO3_ENDPOINT, 1.125, 'A');
+    const displaced = readySo3Drone(SO3_ENDPOINT, 1.125, 'A');
     displaced.x = 30;
     displaced.y = -10;
     displaced.z = 40;

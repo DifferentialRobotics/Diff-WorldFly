@@ -66,7 +66,7 @@ for (const offset of [-0.29, 0.29, 0.31]) {
 
 for (const result of ['hit', 'unknown', 'clear']) {
     const d = approach(5, 4);
-    d.navigationGuard = {mode: 'vision', clearance: {hit: 0.2, unknown: null, clear: 10}[result],
+    d.navigationGuard = {mode: 'vision', goalClearance: {hit: 0.2, unknown: null, clear: 10}[result],
         constrain: command => command};
     const provider = new TilesCollisionProvider({
         ready: true,

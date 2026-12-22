@@ -35,7 +35,6 @@ assert.equal(guard.contact(event(1,1,0)),false);
 assert.equal(guard.contact(event(2,8,0)),false);
 assert.equal(guard.contact(event(3,10,10)),false);
 assert.equal(guard.contact(event(4,12,11)),true);
-console.log('Navigation guard checks passed');
 
 const stalled = { ...state, _terminalPhase: 'approach' };
 assert.equal(guard.blocked(stalled,goal,1000),false);
@@ -57,4 +56,64 @@ monitor.update(frame,state,goal,251);
 assert.equal(monitor.observation.forwardM,null);
 assert.equal(monitor.observation.estimatedLimitMps,null);
 guard.update({...frame,capturedAt:600},state,goal,650);
-assert.equal(guard.limit,limit);
+assert.ok(guard.limit > 0 && guard.limit <= 0.4);
+const close = {...frame,scan:{...frame.scan,values:[2.2,6,8,4]}};
+const approach = new NavigationGuard('vision');
+approach.update(close,state,goal,100);
+assert.equal(approach.limit,0);
+approach.update(frame,{...state,vz:-1},goal,150);
+assert.ok(approach.limit <= 0.2, 'one reversed sample cannot release braking');
+approach.update(close,state,goal,200);
+assert.equal(approach.limit,0);
+
+// 5 Hz perception with 160 ms latency crosses the fade window every cycle.
+// A fresh measurement must remove the temporary age penalty exactly once.
+const cruising = new NavigationGuard('vision');
+for (let t = 0; t <= 2000; t += 200) {
+    const current = {...frame, capturedAt:t};
+    cruising.update(current,state,goal,t+160);
+    assert.equal(cruising.limit,cruising.observation.estimatedLimitMps);
+    cruising.update(current,state,goal,t+350);
+    assert.ok(cruising.limit < 0.7*stoppingSpeed(12,3.9));
+}
+
+
+const slide = new NavigationGuard('slide');
+slide.update(close,state,goal,100);
+assert.equal(slide.constrain({x:4,y:2,z:6},state).x,0);
+slide.update({...close,scan:{...close.scan,values:[2.2,6,8,6]}},state,goal,125);
+const lateral = slide.constrain({x:4,y:2,z:6},state);
+assert.equal(Math.abs(lateral.z),0);
+assert.equal(lateral.y,2);
+assert.ok(Math.abs(lateral.x*0.22-0.6)<1e-9);
+slide.update({...close,scan:{...close.scan,values:[2.2,6,8,null]}},state,goal,150);
+assert.equal(slide.constrain({x:4,y:2,z:6},state).x,0);
+slide.update(null,state,goal,200);
+assert.equal(slide.constrain({x:4,y:2,z:6},state).x,0);
+slide.update(close,{...state,vx:2},goal,225);
+assert.equal(slide.clearance,4);
+assert.equal(slide.goalClearance,2.2);
+assert.equal(slide.slide,null);
+
+const detour = new NavigationGuard('detour');
+const routeGoal = {x:0,y:43,z:105};
+const front = {...frame,frameId:1,scan:{...frame.scan,angleStepDeg:5,
+    values:Array.from({length:72},(_,i)=>i<6 || i>66 ? 7 : 18)}};
+detour.update(front,stalled,routeGoal,100);
+assert.ok(detour.localGoal.x > 0 && detour.localGoal.z > 0);
+assert.equal(detour.localGoal.y,43);
+assert.ok(detour.limit <= 3);
+assert.equal(routeGoal.z,105);
+const selected = detour.localGoal;
+assert.equal(detour.blocked(stalled,routeGoal,0),false);
+assert.equal(detour.blocked({...stalled,x:1,z:1},routeGoal,4500),false);
+assert.equal(detour.blocked({...stalled,x:-1,z:2},routeGoal,5000),false);
+assert.equal(detour.blocked({...stalled,x:-1,z:2},routeGoal,9500),true);
+detour.update({...front,frameId:2},stalled,routeGoal,150);
+assert.equal(detour.localGoal,selected);
+detour.update(front,{...stalled,z:98},routeGoal,170);
+assert.equal(detour.localGoal,null);
+const noData = new NavigationGuard('detour');
+noData.update({...front,scan:{...front.scan,values:[6,null,null]}},stalled,routeGoal,100);
+assert.equal(noData.localGoal,null);
+console.log('Navigation guard checks passed');

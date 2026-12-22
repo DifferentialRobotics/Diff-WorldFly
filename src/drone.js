@@ -152,8 +152,8 @@ export function leveledYawFromBackward(bx, bz) {
 }
 
 export class Drone {
-    constructor(trackingMode = 'A') {
-        this.trackingMode = TRACKERS.includes(trackingMode) ? trackingMode : 'A';
+    constructor(trackingMode) {
+        this.trackingMode = TRACKERS.includes(trackingMode) ? trackingMode : 'D';
         // ---- Geometry ----
         this.droneSize = 0.3;
 
@@ -1059,7 +1059,7 @@ export class Drone {
             || tracker.maxSpeed > Math.max(16, speed) + 1e-6) return;
         // Never query simulator geometry to choose a braking path.
         if (this.navigationGuard?.mode === 'vision'
-            && !(this.navigationGuard.clearance > distance + this.collisionRadius)) return;
+            && !(this.navigationGuard.goalClearance > distance + this.collisionRadius)) return;
         this._terminalCandidate = {
             tracker, ...tracker.metadata, endpointGoalDistanceM: 0, anchored: false,
             context: {
@@ -2418,8 +2418,13 @@ export class Drone {
             return;
         }
 
-        const guarded = this.navigationGuard?.constrain(rawAcceleration, this) ?? rawAcceleration;
-        const limitedAcceleration = this._limitCruiseAcceleration(guarded, dt);
+        const cruise = this._limitCruiseAcceleration(rawAcceleration, dt);
+        // Never interpolate back toward a command outside the visual speed cap.
+        const guarded = this.navigationGuard?.constrain(cruise, this) ?? cruise;
+        const limitedAcceleration = guarded === cruise ? cruise : limitVector(guarded, 25);
+        if (guarded !== cruise && this._lastCruise) {
+            Object.assign(this._lastCruise, limitedAcceleration);
+        }
         const massKg = Math.max(0.001, this.mass / 1000);
         const weightN = massKg * G;
         const maxThrustN = Math.max(0, this.maxThrust * G / 1000);

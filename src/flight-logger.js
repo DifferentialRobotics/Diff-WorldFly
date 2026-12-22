@@ -418,7 +418,7 @@ export class FlightLogger {
             refZ: refZ != null ? Math.round(refZ * 100) / 100 : null,
             thrust:     Math.round(drone.thrustOutput || 0),
             guard: drone.navigationGuard ? {
-                mode: drone.navigationGuard.mode, clearanceM: drone.navigationGuard.clearance,
+                mode: drone.navigationGuard.detour ? 'detour' : drone.navigationGuard.allowSlide ? 'slide' : drone.navigationGuard.mode, clearanceM: drone.navigationGuard.clearance,
                 speedLimitMps: drone.navigationGuard.limit,
                 visual: drone.navigationGuard.observation ?? null,
             } : null,

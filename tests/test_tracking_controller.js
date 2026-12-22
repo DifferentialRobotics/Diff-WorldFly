@@ -5,7 +5,8 @@ import { normalizePlanningState, PerceptionFrame } from '../src/perception-frame
 globalThis.pc = createRequire(import.meta.url)('../asset/vendor/playcanvas.min.js');
 globalThis.document = { getElementById: () => null };
 const { Drone } = await import('../src/drone.js');
-assert.equal(new Drone('unknown').trackingMode, 'A');
+for (const mode of [undefined, null, 'unknown']) assert.equal(new Drone(mode).trackingMode, 'D');
+assert.equal(new Drone('A').trackingMode, 'A');
 for (const mode of TRACKERS) {
     const d = new Drone(mode);
     d.flightMode = 'so3';
@@ -44,6 +45,13 @@ for (const mode of TRACKERS) {
         d.update(0.005,{armed:true},null);
         const diff = ['x','y','z'].map(k => d._lastCruise[k] - prev[k]);
         assert.ok(Math.hypot(...diff) <= (mode === 'D' ? 75 : 120)*0.005 + 1e-9);
+    }
+    if (mode === 'D' || mode === 'E') {
+        // A tighter visual speed cap must take precedence over cruise smoothing.
+        d.navigationGuard = { constrain: () => ({ x:-10, y:0, z:0 }) };
+        d.update(0.005,{armed:true},null);
+        assert.equal(d.getControlDiagnostics().limitedAcceleration.x, -10);
+        assert.equal(d._lastCruise.x, -10);
     }
     d.cancelWaypoint();
     assert.equal(d._lastCruise, null);
