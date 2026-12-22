@@ -82,11 +82,11 @@ def test_public_assets_and_repository_links_use_new_slug():
 
 
 def test_internal_legacy_identifiers_remain_compatible():
-    assert "MINDCLOUD_WEB_HOST" in read("start-all.sh")
+    assert "MINDCLOUD_WEB_HOST" in read("scripts/start-all.sh")
     assert "mindcloud_cesium_ion_token" in read("src/cesium-token.js")
     assert "application/x-mindcloud-rgba8" in read("src/panorama-sensor.js")
     assert "application/x-mindcloud-rgba8" in read("scripts/da360_server.py")
-    assert "/opt/mindcloud-da360" in read("Dockerfile.da360")
+    assert "/opt/mindcloud-da360" in read("docker/Dockerfile.da360")
 
 
 def test_google_tiles_attribution_is_explicitly_on_screen():

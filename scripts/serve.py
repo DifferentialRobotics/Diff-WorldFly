@@ -435,7 +435,7 @@ if __name__ == '__main__':
         if os.environ.get('WORLDFLY_LOG_MODE') != 'compact':
             print(f"Gate-path persistence: {PATHS_DIR}")
         if os.environ.get('WORLDFLY_LOG_MODE'):
-            print("Open in another terminal: ./launch-chrome-gpu.sh")
+            print("Open in another terminal: ./scripts/launch-chrome-gpu.sh")
         print("Press Ctrl+C to stop")
         try:
             httpd.serve_forever()

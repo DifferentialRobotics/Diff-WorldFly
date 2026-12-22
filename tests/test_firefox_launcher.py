@@ -6,7 +6,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = (ROOT / "launch-firefox-gpu.sh").read_text(encoding="utf-8")
+SOURCE = (ROOT / "scripts/launch-firefox-gpu.sh").read_text(encoding="utf-8")
 
 
 def test_firefox_launcher_uses_a_dedicated_persistent_profile():
@@ -44,7 +44,7 @@ def run_with_profile(profile):
         "ALL_PROXY": "http://127.0.0.1:9",
     })
     return subprocess.run(
-        [str(ROOT / "launch-firefox-gpu.sh")],
+        [str(ROOT / "scripts/launch-firefox-gpu.sh")],
         cwd=ROOT,
         env=environment,
         capture_output=True,

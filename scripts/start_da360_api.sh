@@ -148,7 +148,7 @@ else
     for ((attempt = 1; attempt <= BUILD_RETRIES; attempt++)); do
         if docker build "${build_args[@]}" \
             --build-arg "DA360_BASE_IMAGE=$BASE_IMAGE" \
-            -f "$PROJECT_ROOT/Dockerfile.da360" \
+            -f "$PROJECT_ROOT/docker/Dockerfile.da360" \
             -t "$IMAGE" \
             "$PROJECT_ROOT"; then
             build_ok=1

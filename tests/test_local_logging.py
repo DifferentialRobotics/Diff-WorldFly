@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from serve import Handler  # noqa: E402
 
 
-@pytest.mark.parametrize("launcher", ["start-local.sh", "launch-chrome-gpu.sh"])
+@pytest.mark.parametrize("launcher", ["start-local.sh", "scripts/launch-chrome-gpu.sh"])
 def test_verbose_help_does_not_start_services(launcher):
     result = subprocess.run([str(ROOT / launcher), "--help"], capture_output=True,
                             text=True, check=True, timeout=5)

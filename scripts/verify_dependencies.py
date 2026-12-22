@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST_PATH = ROOT / "dependencies.versions.json"
-DOCKERFILE = ROOT / "Dockerfile.da360-yopo"
+DOCKERFILE = ROOT / "docker/Dockerfile.da360-yopo"
 
 
 def _require_file(path, label, errors):

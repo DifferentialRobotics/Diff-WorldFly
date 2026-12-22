@@ -180,19 +180,19 @@ The drone slows down before a fixed waypoint and holds its stopping position wit
 
 ```bash
 python3 scripts/verify_dependencies.py
-docker build -f Dockerfile.da360-yopo -t diff-worldfly-da360-yopo:latest .
+docker build -f docker/Dockerfile.da360-yopo -t diff-worldfly-da360-yopo:latest .
 
 DA360_MODEL_PATH_HOST=/path/to/DA360_large.pth \
 YOPO_MODEL_PATH_HOST=/path/to/epoch30.pth \
-./start-all.sh
+./scripts/start-all.sh
 
-./launch-chrome-gpu.sh    # Web Serial for remote controllers; ./launch-firefox-gpu.sh also supported
+./scripts/launch-chrome-gpu.sh    # Web Serial for remote controllers; ./scripts/launch-firefox-gpu.sh also supported
 ```
 
 The default strategy is `d70_h30_epoch30` (70 m perception range, 30 m trajectory length, 15 m/s cruise). To use the baseline:
 
 ```bash
-WORLDFLY_YOPO_STRATEGY=baseline ./start-all.sh
+WORLDFLY_YOPO_STRATEGY=baseline ./scripts/start-all.sh
 ```
 
 </details>

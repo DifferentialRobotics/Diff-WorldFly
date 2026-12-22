@@ -3,7 +3,7 @@
 # Prefer verified NVIDIA PRIME rendering and fall back to the desktop GPU.
 set -Eeuo pipefail
 
-SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly SCRIPT_DIR
 readonly DEFAULT_URL='http://127.0.0.1:8080/?panoProfile=flight&perfProfile=demo30&tileRequestsPerServer=12&panoramaTileSse=256&panoPreloadRequired=0&flightPreloadRadius=400&flightPreloadViewTimeoutMs=60000&flightPreloadViewAttempts=3'
 readonly DEFAULT_LOG_FILE="${SCRIPT_DIR}/.dev-chrome.log"
@@ -20,7 +20,7 @@ fi
 
 if [[ "${1:-}" == '-h' || "${1:-}" == '--help' ]]; then
     cat <<EOF
-Usage: ./launch-chrome-gpu.sh [--verbose] [URL]
+Usage: ./scripts/launch-chrome-gpu.sh [--verbose] [URL]
 
 Environment:
   CHROME_BIN          Chrome executable override
@@ -211,7 +211,7 @@ configure_desktop_gpu() {
 
 if command -v curl >/dev/null 2>&1 \
     && ! curl --noproxy '*' --fail --silent --max-time 2 "${TARGET_URL}" >/dev/null 2>&1; then
-    warn 'local web server is not responding yet; run ./start-local.sh or ./start-all.sh first'
+    warn 'local web server is not responding yet; run ./start-local.sh or ./scripts/start-all.sh first'
 fi
 
 mkdir -p -- "${PROFILE_DIR}" "$(dirname -- "${LOG_FILE}")"

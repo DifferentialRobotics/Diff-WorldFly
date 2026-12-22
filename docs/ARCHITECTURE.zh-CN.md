@@ -101,7 +101,7 @@ flowchart LR
 
 ## 默认 YOPO 策略与规划契约
 
-`start-all.sh` 当前默认 `WORLDFLY_YOPO_STRATEGY=d70_h30_epoch30`。只有显式设置 `WORLDFLY_YOPO_STRATEGY=baseline` 才切换到 epoch10 基线。
+`scripts/start-all.sh` 当前默认 `WORLDFLY_YOPO_STRATEGY=d70_h30_epoch30`。只有显式设置 `WORLDFLY_YOPO_STRATEGY=baseline` 才切换到 epoch10 基线。
 
 | 参数 | `d70_h30_epoch30` 当前值 |
 |---|---:|

@@ -10,13 +10,13 @@
 启动默认策略：
 
 ```bash
-./start-all.sh
+./scripts/start-all.sh
 ```
 
 切换到原有基线：
 
 ```bash
-WORLDFLY_YOPO_STRATEGY=baseline ./start-all.sh
+WORLDFLY_YOPO_STRATEGY=baseline ./scripts/start-all.sh
 ```
 
 启动完成后核对运行身份：

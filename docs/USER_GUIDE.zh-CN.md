@@ -23,8 +23,6 @@ Google 3D Tiles 在部分网络环境下可能连接缓慢或失败。若必须�
 - 不要把代理凭据、Cesium token 或节点信息提交到 Git。
 - 节点切换后重新进入场景，让主视图和隐藏全景视图重新建立缓存。
 
-启动脚本默认不会修改 Clash 配置。只有明确设置 <code>MINDCLOUD_FIX_CLASH=1</code> 时才启用项目中的辅助修复逻辑。
-
 ### Cesium Ion token
 
 请按[地图配置](SETUP.zh-CN.md#地图配置)在启动页填写令牌。
@@ -37,13 +35,13 @@ Google 3D Tiles 在部分网络环境下可能连接缓慢或失败。若必须�
 DA360_DEPTH_CALIB_PATH_HOST="$PWD/config/calibration/da360-v1/depth_calibration.json" \
 DA360_MODEL_PATH_HOST=/path/to/DA360_large.pth \
 YOPO_MODEL_PATH_HOST=/path/to/epoch30.pth \
-./start-all.sh
+./scripts/start-all.sh
 ~~~
 
 默认 YOPO 策略是 <code>d70_h30_epoch30</code>，使用 epoch30、70 m 感知和 30 m 最大轨迹距离。切换到原有 epoch10 基线策略：
 
 ~~~bash
-WORLDFLY_YOPO_STRATEGY=baseline ./start-all.sh
+WORLDFLY_YOPO_STRATEGY=baseline ./scripts/start-all.sh
 ~~~
 
 切换策略后应查看服务启动输出与 <code>/yopo/health</code>，确认实际 checkpoint 和策略身份。
@@ -53,7 +51,7 @@ WORLDFLY_YOPO_STRATEGY=baseline ./start-all.sh
 ### 启动后端和本地 Web
 
 ~~~bash
-./start-all.sh
+./scripts/start-all.sh
 ~~~
 
 正常拓扑：
@@ -73,7 +71,7 @@ curl --noproxy '*' http://127.0.0.1:5688/yopo/health
 ### 启动 Firefox
 
 ~~~bash
-./launch-firefox-gpu.sh
+./scripts/launch-firefox-gpu.sh
 ~~~
 
 Firefox 适合主画面、G 航点和完整 Demo 测试。启动器固定使用独立、持久、非隐私的项目 profile；可用 <code>FIREFOX_PROFILE_DIR</code> 覆盖默认目录。
@@ -81,7 +79,7 @@ Firefox 适合主画面、G 航点和完整 Demo 测试。启动器固定使用�
 ### 启动 Chrome
 
 ~~~bash
-./launch-chrome-gpu.sh
+./scripts/launch-chrome-gpu.sh
 ~~~
 
 Chrome 使用持久的普通配置，不开启隐私模式。连接 RadioMaster T8L 时必须使用支持 Web Serial 的 Chrome/Chromium。
@@ -89,14 +87,14 @@ Chrome 使用持久的普通配置，不开启隐私模式。连接 RadioMaster 
 Chrome 默认以 <code>CHROME_GPU_MODE=auto</code> 启动：优先尝试 NVIDIA PRIME，若 GPU/WebGL 初始化失败则明确告警并自动回退到桌面 GPU。也可显式选择：
 
 ~~~bash
-CHROME_GPU_MODE=nvidia ./launch-chrome-gpu.sh  # 强制 NVIDIA，失败即停止
-CHROME_GPU_MODE=desktop ./launch-chrome-gpu.sh # 直接使用桌面 GPU
+CHROME_GPU_MODE=nvidia ./scripts/launch-chrome-gpu.sh  # 强制 NVIDIA，失败即停止
+CHROME_GPU_MODE=desktop ./scripts/launch-chrome-gpu.sh # 直接使用桌面 GPU
 ~~~
 
 ### 停止服务
 
 ~~~bash
-./stop-all.sh
+./scripts/stop-all.sh
 ~~~
 
 ## 4. 起飞点与主界面
@@ -138,20 +136,20 @@ SO3 进入时固定第一帧世界 yaw 参考。Roll/Pitch 按该固定世界航
 ### 系统连接检查
 
 ~~~bash
-./launch.sh --input-status
+./scripts/launch.sh --input-status
 ~~~
 
 若提示权限不足：
 
 ~~~bash
-./launch.sh --setup-input
+./scripts/launch.sh --setup-input
 ~~~
 
 完成后重新插拔设备；用户组变化可能需要重新登录。
 
 ### 浏览器连接
 
-1. 使用 <code>./launch-chrome-gpu.sh</code> 打开页面。
+1. 使用 <code>./scripts/launch-chrome-gpu.sh</code> 打开页面。
 2. 打开 Tab/Settings。
 3. 点击 <b>Connect T8L</b>。
 4. 在浏览器设备选择器中选择 RadioMaster。

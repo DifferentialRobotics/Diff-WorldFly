@@ -2,7 +2,7 @@
 # Diff-WorldFly — stop only processes owned by this project
 set -Eeuo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PID_FILE="$SCRIPT_DIR/.dev-web.pid"
 API_CONTAINER="${WORLDFLY_API_CONTAINER:-${MINDCLOUD_API_CONTAINER:-diff-worldfly-da360-yopo}}"
 LEGACY_WEB_CONTAINER="google-tiles-flight"

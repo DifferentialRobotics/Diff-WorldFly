@@ -9,9 +9,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_launch_and_service_runtime_do_not_reintroduce_content_hashes():
     runtime_files = (
-        "start-all.sh",
-        "Dockerfile.da360",
-        "Dockerfile.da360-yopo",
+        "scripts/start-all.sh",
+        "docker/Dockerfile.da360",
+        "docker/Dockerfile.da360-yopo",
         "scripts/start_da360_api.sh",
         "scripts/combined_server.py",
         "scripts/da360_server.py",

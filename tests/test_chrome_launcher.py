@@ -4,7 +4,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = (ROOT / "launch-chrome-gpu.sh").read_text(encoding="utf-8")
+SOURCE = (ROOT / "scripts/launch-chrome-gpu.sh").read_text(encoding="utf-8")
 
 
 def test_chrome_launcher_keeps_persistent_non_incognito_profile():

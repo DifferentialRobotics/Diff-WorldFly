@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 IMAGE="${IMAGE:-google-tiles-flight:latest}"
 NAME="${NAME:-google-tiles-flight}"
 PORT="${PORT:-8080}"
@@ -19,27 +19,27 @@ _CLEANED=0
 usage() {
     cat <<EOF
 Usage:
-  ./launch.sh                 Build/run Docker, then open the browser
-  ./launch.sh --no-open       Start the server only
-  ./launch.sh --local         Use scripts/serve.py for local development
-  ./launch.sh --setup-input   Install Linux udev rules for T8L/WebHID access
+  ./scripts/launch.sh                 Build/run Docker, then open the browser
+  ./scripts/launch.sh --no-open       Start the server only
+  ./scripts/launch.sh --local         Use scripts/serve.py for local development
+  ./scripts/launch.sh --setup-input   Install Linux udev rules for T8L/WebHID access
 
 Options:
   --docker                    Use Docker mode (default)
   --local                     Use local Python server
   --no-open, no-open          Do not open Chrome/Chromium
   --detach                    Keep Docker container running in the background
-  --port PORT                 Host port, same as PORT=18081 ./launch.sh
+  --port PORT                 Host port, same as PORT=18081 ./scripts/launch.sh
   --image IMAGE               Docker image name
   --name NAME                 Docker container name
   --input-status              Print T8L serial/controller status and exit
   -h, --help                  Show this help
 
 Environment:
-  PORT=18081 ./launch.sh
-  DETACH=1 ./launch.sh
-  CHROME_BIN=/path/to/chrome ./launch.sh
-  USE_NVIDIA=1 ./launch.sh
+  PORT=18081 ./scripts/launch.sh
+  DETACH=1 ./scripts/launch.sh
+  CHROME_BIN=/path/to/chrome ./scripts/launch.sh
+  USE_NVIDIA=1 ./scripts/launch.sh
 EOF
 }
 
@@ -201,8 +201,8 @@ print_port_conflict_help() {
     echo "     ss -ltnp 'sport = :$port'"
     echo "     sudo ss -ltnp 'sport = :$port'   # if the process name/PID is hidden"
     echo "  4. Start on another port:"
-    echo "     PORT=$free_port ./launch.sh"
-    echo "     ./launch.sh --port $free_port"
+    echo "     PORT=$free_port ./scripts/launch.sh"
+    echo "     ./scripts/launch.sh --port $free_port"
     echo
 }
 
@@ -297,7 +297,7 @@ print_input_status() {
         done
         if ((${#blocked_hid[@]} > 0)); then
             echo "  WebHID: ${#blocked_hid[@]} hidraw device(s) need permission."
-            echo "          Run: ./launch.sh --setup-input"
+            echo "          Run: ./scripts/launch.sh --setup-input"
         else
             echo "  WebHID: hidraw permissions look usable."
         fi
@@ -317,7 +317,7 @@ print_input_status() {
             fi
         done
         if ((${#blocked_t8l[@]} > 0)); then
-            echo "                  Run: ./launch.sh --setup-input"
+            echo "                  Run: ./scripts/launch.sh --setup-input"
         fi
     else
         echo "  T8L Web Serial: RadioMaster serial device not detected."
@@ -336,7 +336,7 @@ setup_input_rules() {
         command -v sudo >/dev/null 2>&1 || die "sudo is required to install udev rules."
         [[ -n "$target_user" ]] || target_user="$(id -un)"
         echo "Installing input permission rules with sudo..."
-        exec sudo env TARGET_USER="$target_user" "$SCRIPT_DIR/launch.sh" --setup-input
+        exec sudo env TARGET_USER="$target_user" "$SCRIPT_DIR/scripts/launch.sh" --setup-input
     fi
 
     if ! getent group plugdev >/dev/null 2>&1; then
@@ -448,7 +448,7 @@ run_docker() {
     ensure_port_available "$PORT"
 
     echo "Building Docker image: $IMAGE"
-    docker build -f "$SCRIPT_DIR/Dockerfile.cesium" -t "$IMAGE" "$SCRIPT_DIR"
+    docker build -f "$SCRIPT_DIR/docker/Dockerfile.cesium" -t "$IMAGE" "$SCRIPT_DIR"
 
     local url="http://$LOOPBACK_HOST:$PORT"
 

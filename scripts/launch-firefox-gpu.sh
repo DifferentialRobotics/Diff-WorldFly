@@ -2,7 +2,7 @@
 # Launch the local Diff-WorldFly simulation in Firefox with NVIDIA PRIME offload.
 #
 # Usage:
-#   ./launch-firefox-gpu.sh [URL]
+#   ./scripts/launch-firefox-gpu.sh [URL]
 #
 # Optional environment overrides:
 #   FIREFOX_BIN       Firefox executable (default: first `firefox` in PATH)
@@ -11,7 +11,7 @@
 
 set -Eeuo pipefail
 
-readonly SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+readonly SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly DEFAULT_URL='http://127.0.0.1:8080/?panoProfile=flight&perfProfile=demo30&tileRequestsPerServer=12&panoramaTileSse=256&panoPreloadRequired=0&flightPreloadRadius=400&flightPreloadViewTimeoutMs=60000&flightPreloadViewAttempts=3'
 readonly DEFAULT_LOG_FILE="${SCRIPT_DIR}/.dev-firefox.log"
 
@@ -55,7 +55,7 @@ readonly DEFAULT_DISPLAY_URL="$(redact_url_for_display "${DEFAULT_URL}")"
 
 usage() {
     cat <<EOF
-Usage: ./launch-firefox-gpu.sh [URL]
+Usage: ./scripts/launch-firefox-gpu.sh [URL]
 
 Launch Firefox in a persistent, non-private Diff-WorldFly profile with NVIDIA PRIME render offload.
 

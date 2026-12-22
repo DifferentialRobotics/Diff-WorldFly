@@ -2,7 +2,7 @@
 # Diff-WorldFly — local-only service launcher
 set -Eeuo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$SCRIPT_DIR"
 
 PID_FILE="$SCRIPT_DIR/.dev-web.pid"
@@ -262,7 +262,7 @@ if [[ "$DEPTH_MODE" == "da360-metric" && -z "$CALIBRATION_FILE" ]]; then
 fi
 docker info >/dev/null 2>&1 || die "Docker daemon is unavailable"
 docker image inspect "$API_IMAGE" >/dev/null 2>&1 \
-    || die "Docker image missing: $API_IMAGE (build Dockerfile.da360-yopo first)"
+    || die "Docker image missing: $API_IMAGE (build docker/Dockerfile.da360-yopo first)"
 nvidia-smi -L >/dev/null 2>&1 || die "NVIDIA GPU/driver is unavailable"
 
 DA360_MODEL="$(readlink -f "$DA360_MODEL")"
@@ -397,11 +397,6 @@ if (( ready == 0 )); then
 fi
 echo "  Web、DA360 与 YOPO 均已就绪"
 
-if [[ "${MINDCLOUD_FIX_CLASH:-0}" == "1" ]]; then
-    echo "  MINDCLOUD_FIX_CLASH=1：执行显式 Clash 修复"
-    "$SCRIPT_DIR/fix-clash-rules.sh" || echo "WARNING: Clash 修复失败" >&2
-fi
-
 START_COMPLETE=1
 trap - EXIT
 echo ""
@@ -412,11 +407,11 @@ echo "  DA360:  http://127.0.0.1:$API_PORT/health"
 echo "  YOPO:   http://127.0.0.1:$API_PORT/yopo/health"
 echo "  策略:   $YOPO_STRATEGY（$YOPO_STRATEGY_SOURCE）"
 echo "========================================="
-echo "  推荐 Firefox:    ./launch-firefox-gpu.sh"
-echo "  备选 Chrome/T8L: ./launch-chrome-gpu.sh"
+echo "  推荐 Firefox:    ./scripts/launch-firefox-gpu.sh"
+echo "  备选 Chrome/T8L: ./scripts/launch-chrome-gpu.sh"
 if [[ "$YOPO_STRATEGY" == "$DEFAULT_YOPO_STRATEGY" ]]; then
-    echo "  可选 baseline:   WORLDFLY_YOPO_STRATEGY=baseline ./start-all.sh"
+    echo "  可选 baseline:   WORLDFLY_YOPO_STRATEGY=baseline ./scripts/start-all.sh"
 else
-    echo "  恢复默认策略:    ./start-all.sh"
+    echo "  恢复默认策略:    ./scripts/start-all.sh"
 fi
-echo "  停止全部:        ./stop-all.sh"
+echo "  停止全部:        ./scripts/stop-all.sh"
