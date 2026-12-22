@@ -9,10 +9,11 @@
 
 ### 真实三维城市中的无人机全景视觉导航与闭环飞行仿真平台
 
+[![CI](https://github.com/cn-ryw/Diff-WorldFly/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/cn-ryw/Diff-WorldFly/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-1f6feb?style=flat)](LICENSE)
 [![CesiumJS](https://img.shields.io/badge/CesiumJS-Google%203D%20Tiles-0b8f87?style=flat)](https://github.com/CesiumGS/cesium)
 [![Pipeline](https://img.shields.io/badge/Pipeline-DA360%20%2B%20YOPO-ea580c?style=flat)](#系统架构)
-[![Release](https://img.shields.io/badge/release-v0.1.1-2563eb?style=flat)](https://github.com/cn-ryw/Diff_World_FLy/releases/tag/v0.1.1-demo.20260818)
+[![Release](https://img.shields.io/badge/release-v0.1.1-2563eb?style=flat)](https://github.com/cn-ryw/Diff-WorldFly/releases/tag/v0.1.1-demo.20260818)
 
 **简体中文** · [English](README_EN.md)
 
@@ -46,27 +47,27 @@
 <table>
 <tr>
 <td width="50%" align="center">
-  <a href="https://github.com/cn-ryw/Diff_World_FLy/releases/download/v0.1.1-demo.20260818/landmark-new-york-wtc-g-waypoint-01-20260818.mp4"><img src="docs/assets/demo/poster-landmark-new-york-wtc-g-waypoint-01-20260818.jpg" width="100%" alt="纽约世界贸易中心 固定航点导航 1"></a><br>
+  <a href="https://github.com/cn-ryw/Diff-WorldFly/releases/download/v0.1.1-demo.20260818/landmark-new-york-wtc-g-waypoint-01-20260818.mp4"><img src="docs/assets/demo/poster-landmark-new-york-wtc-g-waypoint-01-20260818.jpg" width="100%" alt="纽约世界贸易中心 固定航点导航 1"></a><br>
   <b>纽约 · 世界贸易中心 I</b><br><sub>固定航点导航</sub>
 </td>
 <td width="50%" align="center">
-  <a href="https://github.com/cn-ryw/Diff_World_FLy/releases/download/v0.1.1-demo.20260818/landmark-new-york-wtc-g-waypoint-02-20260818.mp4"><img src="docs/assets/demo/poster-landmark-new-york-wtc-g-waypoint-02-20260818.jpg" width="100%" alt="纽约世界贸易中心 固定航点导航 2"></a><br>
+  <a href="https://github.com/cn-ryw/Diff-WorldFly/releases/download/v0.1.1-demo.20260818/landmark-new-york-wtc-g-waypoint-02-20260818.mp4"><img src="docs/assets/demo/poster-landmark-new-york-wtc-g-waypoint-02-20260818.jpg" width="100%" alt="纽约世界贸易中心 固定航点导航 2"></a><br>
   <b>纽约 · 世界贸易中心 II</b><br><sub>固定航点导航</sub>
 </td>
 </tr>
 <tr>
 <td width="50%" align="center">
-  <a href="https://github.com/cn-ryw/Diff_World_FLy/releases/download/v0.1.1-demo.20260818/landmark-new-york-wtc-t8l-rolling-waypoint-20260818.mp4"><img src="docs/assets/demo/poster-landmark-new-york-wtc-t8l-rolling-waypoint-20260818.jpg" width="100%" alt="纽约世界贸易中心 遥控器滚动航点导航"></a><br>
+  <a href="https://github.com/cn-ryw/Diff-WorldFly/releases/download/v0.1.1-demo.20260818/landmark-new-york-wtc-t8l-rolling-waypoint-20260818.mp4"><img src="docs/assets/demo/poster-landmark-new-york-wtc-t8l-rolling-waypoint-20260818.jpg" width="100%" alt="纽约世界贸易中心 遥控器滚动航点导航"></a><br>
   <b>纽约 · 世界贸易中心 III</b><br><sub>遥控器滚动航点导航</sub>
 </td>
 <td width="50%" align="center">
-  <a href="https://github.com/cn-ryw/Diff_World_FLy/releases/download/v0.1.1-demo.20260818/landmark-paris-eiffel-tower-g-waypoint-01-20260818.mp4"><img src="docs/assets/demo/poster-landmark-paris-eiffel-tower-g-waypoint-01-20260818.jpg" width="100%" alt="巴黎埃菲尔铁塔 固定航点导航 1"></a><br>
+  <a href="https://github.com/cn-ryw/Diff-WorldFly/releases/download/v0.1.1-demo.20260818/landmark-paris-eiffel-tower-g-waypoint-01-20260818.mp4"><img src="docs/assets/demo/poster-landmark-paris-eiffel-tower-g-waypoint-01-20260818.jpg" width="100%" alt="巴黎埃菲尔铁塔 固定航点导航 1"></a><br>
   <b>巴黎 · 埃菲尔铁塔 I</b><br><sub>固定航点导航</sub>
 </td>
 </tr>
 <tr>
 <td colspan="2" align="center">
-  <a href="https://github.com/cn-ryw/Diff_World_FLy/releases/download/v0.1.1-demo.20260818/landmark-paris-eiffel-tower-g-waypoint-02-20260818.mp4"><img src="docs/assets/demo/poster-landmark-paris-eiffel-tower-g-waypoint-02-20260818.jpg" width="49%" alt="巴黎埃菲尔铁塔 固定航点导航 2"></a><br>
+  <a href="https://github.com/cn-ryw/Diff-WorldFly/releases/download/v0.1.1-demo.20260818/landmark-paris-eiffel-tower-g-waypoint-02-20260818.mp4"><img src="docs/assets/demo/poster-landmark-paris-eiffel-tower-g-waypoint-02-20260818.jpg" width="49%" alt="巴黎埃菲尔铁塔 固定航点导航 2"></a><br>
   <b>巴黎 · 埃菲尔铁塔 II</b><br><sub>固定航点导航</sub>
 </td>
 </tr>
@@ -77,21 +78,21 @@
 <table>
 <tr>
 <td width="50%" align="center">
-  <a href="https://github.com/cn-ryw/Diff_World_FLy/releases/download/v0.1.0-demo.20260814/demo-fpv-20260814.mp4"><img src="docs/assets/demo/poster-fpv.jpg" width="100%" alt="FPV 手动飞行"></a><br>
+  <a href="https://github.com/cn-ryw/Diff-WorldFly/releases/download/v0.1.0-demo.20260814/demo-fpv-20260814.mp4"><img src="docs/assets/demo/poster-fpv.jpg" width="100%" alt="FPV 手动飞行"></a><br>
   <b>FPV</b><br><sub>手动控制姿态与油门</sub>
 </td>
 <td width="50%" align="center">
-  <a href="https://github.com/cn-ryw/Diff_World_FLy/releases/download/v0.1.0-demo.20260814/demo-easy-mode-20260814.mp4"><img src="docs/assets/demo/poster-easy.jpg" width="100%" alt="Drone (Easy) 增稳飞行"></a><br>
+  <a href="https://github.com/cn-ryw/Diff-WorldFly/releases/download/v0.1.0-demo.20260814/demo-easy-mode-20260814.mp4"><img src="docs/assets/demo/poster-easy.jpg" width="100%" alt="Drone (Easy) 增稳飞行"></a><br>
   <b>Drone (Easy)</b><br><sub>增稳平移飞行</sub>
 </td>
 </tr>
 <tr>
 <td width="50%" align="center">
-  <a href="https://github.com/cn-ryw/Diff_World_FLy/releases/download/v0.1.0-demo.20260814/demo-t8l-rolling-waypoint-20260814.mp4"><img src="docs/assets/demo/poster-t8l.jpg" width="100%" alt="T8L 滚动航点"></a><br>
+  <a href="https://github.com/cn-ryw/Diff-WorldFly/releases/download/v0.1.0-demo.20260814/demo-t8l-rolling-waypoint-20260814.mp4"><img src="docs/assets/demo/poster-t8l.jpg" width="100%" alt="T8L 滚动航点"></a><br>
   <b>T8L 滚动航点</b><br><sub>遥控器引导前方 50 m 航点，自主避障</sub>
 </td>
 <td width="50%" align="center">
-  <a href="https://github.com/cn-ryw/Diff_World_FLy/releases/download/v0.1.0-demo.20260814/demo-g-fixed-waypoint-20260814.mp4"><img src="docs/assets/demo/poster-g-goal.jpg" width="100%" alt="G 固定航点"></a><br>
+  <a href="https://github.com/cn-ryw/Diff-WorldFly/releases/download/v0.1.0-demo.20260814/demo-g-fixed-waypoint-20260814.mp4"><img src="docs/assets/demo/poster-g-goal.jpg" width="100%" alt="G 固定航点"></a><br>
   <b>G 固定航点</b><br><sub>点击场景或小地图设定目标，自主飞抵</sub>
 </td>
 </tr>
@@ -105,29 +106,31 @@
 
 <p align="center"><em>闭环仿真架构：任务输入、全景感知、局部规划、飞行控制与状态反馈。</em></p>
 
-| 模块 | 运行位置 | 功能 |
-| --- | --- | --- |
-| 场景与任务 | 浏览器 | 渲染三维城市，接收固定航点或遥控器滚动航点 |
-| 全景感知 | 浏览器 + 本机 GPU | 六面相机拼接 384×192 全景图，DA360 估计相对视差并按标定参数换算深度 |
-| 局部规划 | 本机 GPU | YOPO 评估 72 条候选轨迹，输出代价最低的 Poly5 轨迹 |
-| 控制与动力学 | 浏览器 | SO3 控制器跟踪轨迹，200 Hz 积分动力学并检测碰撞 |
+
+| 模块         | 运行位置          | 功能                                                                 |
+| ------------ | ----------------- | -------------------------------------------------------------------- |
+| 场景与任务   | 浏览器            | 渲染三维城市，接收固定航点或遥控器滚动航点                           |
+| 全景感知     | 浏览器 + 本机 GPU | 六面相机拼接 384×192 全景图，DA360 估计相对视差并按标定参数换算深度 |
+| 局部规划     | 本机 GPU          | YOPO 评估 72 条候选轨迹，输出代价最低的 Poly5 轨迹                   |
+| 控制与动力学 | 浏览器            | SO3 控制器跟踪轨迹，200 Hz 积分动力学并检测碰撞                      |
 
 推理服务默认监听 `127.0.0.1:5688`。接口与数据流详见[系统架构文档](docs/ARCHITECTURE.zh-CN.md)；矢量源文件见 [SVG](docs/assets/architecture/diff-worldfly-architecture.svg) 与[技术细节图](docs/assets/architecture/diff-worldfly-system-architecture.svg)。
 
 ## 运行环境
 
-| 功能 | 依赖 |
-| --- | --- |
-| 地图浏览与手动飞行 | Python 3、支持 WebGL 2 的桌面浏览器、Cesium ion 访问令牌 |
-| 自主视觉导航 | Linux、NVIDIA GPU、CUDA 版 PyTorch、DA360 与 YOPO 模型权重、深度标定文件 |
-| 遥控器接入 | 支持 Web Serial 的 Chrome 浏览器、RadioMaster T8L 或兼容遥控器 |
+
+| 功能               | 依赖                                                                     |
+| ------------------ | ------------------------------------------------------------------------ |
+| 地图浏览与手动飞行 | Python 3、支持 WebGL 2 的桌面浏览器、Cesium ion 访问令牌                 |
+| 自主视觉导航       | Linux、NVIDIA GPU、CUDA 版 PyTorch、DA360 与 YOPO 模型权重、深度标定文件 |
+| 遥控器接入         | 支持 Web Serial 的 Chrome 浏览器、RadioMaster T8L 或兼容遥控器           |
 
 ## 快速开始
 
 **1. 获取代码**
 
 ```bash
-git clone https://github.com/cn-ryw/Diff_World_FLy.git Diff-WorldFly
+git clone https://github.com/cn-ryw/Diff-WorldFly.git
 cd Diff-WorldFly
 ```
 
@@ -147,7 +150,7 @@ python3 scripts/serve.py 8080
 
 **3. 配置地图**
 
-打开 <http://127.0.0.1:8080/>，输入 [Cesium ion Access Token](https://ion.cesium.com/tokens)，点击 **Start Simulation**。令牌申请见[地图配置](docs/SETUP.zh-CN.md#地图配置)。
+打开 [http://127.0.0.1:8080/](http://127.0.0.1:8080/)，输入 [Cesium ion Access Token](https://ion.cesium.com/tokens)，点击 **Start Simulation**。令牌申请见[地图配置](docs/SETUP.zh-CN.md#地图配置)。
 
 **4. 开始飞行**
 
@@ -164,14 +167,15 @@ python3 scripts/serve.py 8080
 <summary><b>遥控器映射</b></summary>
 <br>
 
-| 输入 | 功能 |
-| --- | --- |
-| Arm 三挡开关 | 低挡上锁，中、高挡解锁 |
-| Mode 三挡开关 | 低挡 FPV，中挡 Drone (Easy)，高挡 SO3 |
-| SO3 横滚 / 俯仰 | 在初始世界航向下移动滚动航点 |
-| SO3 偏航 | 调整世界航向参考 |
-| SO3 油门 | 保持当前高度 |
-| 滚动航点 | 水平范围 50 m，摇杆回中后保持最近目标 |
+
+| 输入            | 功能                                  |
+| --------------- | ------------------------------------- |
+| Arm 三挡开关    | 低挡上锁，中、高挡解锁                |
+| Mode 三挡开关   | 低挡 FPV，中挡 Drone (Easy)，高挡 SO3 |
+| SO3 横滚 / 俯仰 | 在初始世界航向下移动滚动航点          |
+| SO3 偏航        | 调整世界航向参考                      |
+| SO3 油门        | 保持当前高度                          |
+| 滚动航点        | 水平范围 50 m，摇杆回中后保持最近目标 |
 
 </details>
 
@@ -202,10 +206,11 @@ WORLDFLY_YOPO_STRATEGY=baseline ./start-all.sh
 <summary><b>闭环飞行指标</b></summary>
 <br>
 
-| 飞行记录 | 到达目标 | 碰撞 | 轨迹更新频率 | 采集至执行延迟 (p95) |
-| --- | :---: | :---: | :---: | :---: |
-| `20260814-130247` | ✓ | 0 | 8 Hz | 236 ms |
-| `20260814-130423` | ✓ | 0 | 10 Hz | 160 ms |
+
+| 飞行记录          | 到达目标 | 碰撞 | 轨迹更新频率 | 采集至执行延迟 (p95) |
+| ----------------- | :------: | :--: | :----------: | :------------------: |
+| `20260814-130247` |    ✓    |  0  |     8 Hz     |        236 ms        |
+| `20260814-130423` |    ✓    |  0  |    10 Hz    |        160 ms        |
 
 深度标定采用 `1/D = a·p`。详见[飞行对比图](docs/assets/figures/demo-flight-comparison.png)、[指标数据](docs/data/demo-flight-summary.json)与[深度标定说明](docs/research/da360-sim-calibration/README.zh-CN.md)。
 
@@ -213,20 +218,21 @@ WORLDFLY_YOPO_STRATEGY=baseline ./start-all.sh
 
 ## 文档
 
-| 文档 | 内容 |
-| --- | --- |
-| [部署指南](docs/SETUP.zh-CN.md) | 环境配置、模型权重、启动与停止 |
-| [操作指南](docs/USER_GUIDE.zh-CN.md) | 飞行模式、按键与遥控器、常见问题 |
-| [系统架构](docs/ARCHITECTURE.zh-CN.md) | 模块划分、数据流与接口定义 |
-| [控制器与深度模型对照](docs/TRACKING.zh-CN.md) | DA360 与 DAP 预览、同图测距和受阻航线评测 |
-| [规划策略](docs/yopo-strategy-selection.md) | YOPO 策略参数与选择 |
-| [深度标定](docs/research/da360-sim-calibration/README.zh-CN.md) | DA360 标定方法与数据 |
+
+| 文档                                                            | 内容                                      |
+| --------------------------------------------------------------- | ----------------------------------------- |
+| [部署指南](docs/SETUP.zh-CN.md)                                 | 环境配置、模型权重、启动与停止            |
+| [操作指南](docs/USER_GUIDE.zh-CN.md)                            | 飞行模式、按键与遥控器、常见问题          |
+| [系统架构](docs/ARCHITECTURE.zh-CN.md)                          | 模块划分、数据流与接口定义                |
+| [控制器与深度模型对照](docs/TRACKING.zh-CN.md)                  | DA360 与 DAP 预览、同图测距和受阻航线评测 |
+| [规划策略](docs/yopo-strategy-selection.md)                     | YOPO 策略参数与选择                       |
+| [深度标定](docs/research/da360-sim-calibration/README.zh-CN.md) | DA360 标定方法与数据                      |
 
 欢迎通过 Issue 反馈问题，贡献方式见[贡献指南](CONTRIBUTING.md)，安全问题请参阅[安全策略](SECURITY.md)。
 
 ## 致谢
 
-感谢微分智飞（Differential Robotics）的项目支持，感谢 [戴子彭（Zipeng Dai）](https://scholar.google.com/citations?user=e2c7Kt0AAAAJ) 的技术指导。项目基于 [superboySB](https://github.com/superboySB) 的 [MindCloud_World_Fly](https://github.com/superboySB/MindCloud_World_Fly) 开发，全景规划与遥控器航点模块基于 [zwhhhhh9](https://github.com/zwhhhhh9) 的 [YOPO_360](https://github.com/zwhhhhh9/YOPO_360) 改进。感谢 [CesiumJS](https://github.com/CesiumGS/cesium)、[DA360](https://github.com/Insta360-Research-Team/DA360) 与 [YOPO](https://github.com/TJU-Aerial-Robotics/YOPO) 的开源贡献。
+此项目是在微分智飞（Differential Robotics）实习时的工作，感谢 [戴子彭（Zipeng Dai）](https://scholar.google.com/citations?user=e2c7Kt0AAAAJ) 的悉心指导。项目基于 [superboySB](https://github.com/superboySB) 的 [MindCloud_World_Fly](https://github.com/superboySB/MindCloud_World_Fly) 开发，全景规划与遥控器航点模块基于 [zwhhhhh9](https://github.com/zwhhhhh9) 的 [YOPO_360](https://github.com/zwhhhhh9/YOPO_360) 改进。感谢 [CesiumJS](https://github.com/CesiumGS/cesium)、[DA360](https://github.com/Insta360-Research-Team/DA360) 与 [YOPO](https://github.com/TJU-Aerial-Robotics/YOPO) 的开源贡献。
 
 ## 许可证
 

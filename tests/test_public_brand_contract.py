@@ -57,7 +57,7 @@ def test_public_assets_and_repository_links_use_new_slug():
     assert all(not (ROOT / relative).exists() for relative in old_assets)
 
     readme = read("README.md")
-    assert "github.com/cn-ryw/Diff_World_FLy" in readme
+    assert "github.com/cn-ryw/Diff-WorldFly" in readme
     assert "docs/ARCHITECTURE.zh-CN.md" in readme
     assert "docs/SETUP.zh-CN.md" in readme
     assert "docs/assets/demo/diff-worldfly-demo-overview.gif" in readme
@@ -65,7 +65,7 @@ def test_public_assets_and_repository_links_use_new_slug():
     assert "github.com/superboySB/MindCloud_World_Fly" in readme
 
     issue_config = read(".github/ISSUE_TEMPLATE/config.yml")
-    assert "github.com/cn-ryw/Diff_World_FLy/security/advisories/new" in issue_config
+    assert "github.com/cn-ryw/Diff-WorldFly/security/advisories/new" in issue_config
     assert "github.com/cn-ryw/MindCloud_World_Fly" not in issue_config
 
     architecture_svg = read(
