@@ -37,10 +37,7 @@
         "config/config.py"
       ]
     },
-    "wheels": [
-      "third_party/wheels/flask_cors-6.0.5-py3-none-any.whl",
-      "third_party/wheels/timm-1.0.28-py3-none-any.whl"
-    ]
+    "wheels": []
   },
   "model_checkpoints": {
     "da360": {
