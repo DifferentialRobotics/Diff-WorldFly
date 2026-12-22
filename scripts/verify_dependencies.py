@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-MANIFEST_PATH = ROOT / "dependencies.versions.json"
+MANIFEST_PATH = ROOT / "config/dependencies.versions.json"
 DOCKERFILE = ROOT / "docker/Dockerfile.da360-yopo"
 
 

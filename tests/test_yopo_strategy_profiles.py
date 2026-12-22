@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_two_named_yopo_strategies_keep_d70_as_default():
     manifest = json.loads(
-        (ROOT / "dependencies.versions.json").read_text(encoding="utf-8")
+        (ROOT / "config/dependencies.versions.json").read_text(encoding="utf-8")
     )
     strategies = manifest["yopo_strategies"]
     assert set(strategies) == {"baseline", "d70_h30_epoch30"}

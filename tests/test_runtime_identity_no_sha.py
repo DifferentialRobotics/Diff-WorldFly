@@ -27,7 +27,7 @@ def test_launch_and_service_runtime_do_not_reintroduce_content_hashes():
 
 
 def test_dependency_manifest_contains_readable_versions_without_digests():
-    manifest_path = ROOT / "dependencies.versions.json"
+    manifest_path = ROOT / "config/dependencies.versions.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     serialized = json.dumps(manifest, sort_keys=True).lower()
     assert "sha256" not in serialized

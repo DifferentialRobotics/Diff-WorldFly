@@ -148,7 +148,7 @@ Full closed-loop simulation (prepare the environment, checkpoints, and calibrati
 
 **3. Configure the map**
 
-Open [http://127.0.0.1:8080/](http://127.0.0.1:8080/), enter your [Cesium ion Access Token](https://ion.cesium.com/tokens), and click **Start Simulation**.
+Open [http://127.0.0.1:8080/](http://127.0.0.1:8080/), enter your [Cesium ion Access Token](https://ion.cesium.com/tokens), and click **Start Simulation**. On Linux hybrid-GPU laptops, launching via `./scripts/launch-chrome-gpu.sh` is recommended for NVIDIA PRIME rendering and automatic loopback proxy bypass.
 
 **4. Fly**
 
@@ -223,7 +223,7 @@ Detailed guides are currently available in Chinese:
 | [Planning Strategy](docs/yopo-strategy-selection.md) | YOPO strategy parameters |
 | [Depth Calibration](docs/research/da360-sim-calibration/README.zh-CN.md) | DA360 calibration method and data |
 
-Questions and bug reports are welcome via Issues. See [Contributing](CONTRIBUTING.md) and [Security](SECURITY.md).
+Questions and bug reports are welcome via Issues. See [Contributing](.github/CONTRIBUTING.md) and [Security](.github/SECURITY.md).
 
 ## Acknowledgements
 

@@ -150,7 +150,7 @@ python3 scripts/serve.py 8080
 
 **3. 配置地图**
 
-打开 [http://127.0.0.1:8080/](http://127.0.0.1:8080/)，输入 [Cesium ion Access Token](https://ion.cesium.com/tokens)，点击 **Start Simulation**。令牌申请见[地图配置](docs/SETUP.zh-CN.md#地图配置)。
+打开 [http://127.0.0.1:8080/](http://127.0.0.1:8080/)，输入 [Cesium ion Access Token](https://ion.cesium.com/tokens)，点击 **Start Simulation**。令牌申请见[地图配置](docs/SETUP.zh-CN.md#地图配置)。Linux 双显卡笔记本推荐使用 `./scripts/launch-chrome-gpu.sh` 打开页面，以启用 NVIDIA 独显渲染并自动绕过本地代理。
 
 **4. 开始飞行**
 
@@ -228,7 +228,7 @@ WORLDFLY_YOPO_STRATEGY=baseline ./scripts/start-all.sh
 | [规划策略](docs/yopo-strategy-selection.md)                     | YOPO 策略参数与选择                       |
 | [深度标定](docs/research/da360-sim-calibration/README.zh-CN.md) | DA360 标定方法与数据                      |
 
-欢迎通过 Issue 反馈问题，贡献方式见[贡献指南](CONTRIBUTING.md)，安全问题请参阅[安全策略](SECURITY.md)。
+欢迎通过 Issue 反馈问题，贡献方式见[贡献指南](.github/CONTRIBUTING.md)，安全问题请参阅[安全策略](.github/SECURITY.md)。
 
 ## 致谢
 

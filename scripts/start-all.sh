@@ -25,7 +25,7 @@ else
     YOPO_STRATEGY_SOURCE="默认"
 fi
 YOPO_BASE_CONFIG_PATH="$SCRIPT_DIR/third_party/YOPO/config/traj_opt.yaml"
-DEPENDENCY_MANIFEST="$SCRIPT_DIR/dependencies.versions.json"
+DEPENDENCY_MANIFEST="$SCRIPT_DIR/config/dependencies.versions.json"
 STARTUP_TIMEOUT="${MINDCLOUD_STARTUP_TIMEOUT:-180}"
 DEFAULT_CALIBRATION_FILE="$SCRIPT_DIR/../experiment_data/depth_calibration.json"
 if [[ ! -s "$DEFAULT_CALIBRATION_FILE" ]]; then

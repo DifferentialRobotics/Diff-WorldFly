@@ -15,7 +15,7 @@ def test_public_surfaces_use_diff_worldfly_brand():
         "README.md": "# Diff-WorldFly",
         "docs/USER_GUIDE.zh-CN.md": "# Diff-WorldFly 中文使用指南",
         "docs/ARCHITECTURE.zh-CN.md": "# Diff-WorldFly 系统架构",
-        "CONTRIBUTING.md": "感谢参与 Diff-WorldFly",
+        ".github/CONTRIBUTING.md": "感谢参与 Diff-WorldFly",
         "NOTICE": "Diff-WorldFly\n",
         "index.html": "<title>Diff-WorldFly</title>",
     }
