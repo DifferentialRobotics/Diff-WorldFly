@@ -11,9 +11,9 @@
 
 ### 真实三维城市中的无人机全景视觉导航与闭环飞行仿真平台
 
-[![CI](https://github.com/ryw-railway/Diff-WorldFly/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ryw-railway/Diff-WorldFly/actions/workflows/ci.yml)
-[![Project Page](https://img.shields.io/badge/Project-Homepage-0f766e?style=flat)](https://ryw-railway.github.io/Diff-WorldFly/)
-[![Release](https://img.shields.io/badge/release-v1.0.0-2563eb?style=flat)](https://github.com/ryw-railway/Diff-WorldFly/releases/tag/v1.0.0)
+[![CI](https://github.com/DifferentialRobotics/Diff-WorldFly/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/DifferentialRobotics/Diff-WorldFly/actions/workflows/ci.yml)
+[![Project Page](https://img.shields.io/badge/Project-Homepage-0f766e?style=flat)](https://differentialrobotics.github.io/Diff-WorldFly/)
+[![Release](https://img.shields.io/badge/release-v1.0.0-2563eb?style=flat)](https://github.com/DifferentialRobotics/Diff-WorldFly/releases/tag/v1.0.0)
 [![License](https://img.shields.io/badge/license-Apache--2.0-1f6feb?style=flat)](LICENSE)
 [![CesiumJS](https://img.shields.io/badge/CesiumJS-Google%203D%20Tiles-0b8f87?style=flat)](https://github.com/CesiumGS/cesium)
 [![Pipeline](https://img.shields.io/badge/Pipeline-DA360%20%2B%20YOPO360-ea580c?style=flat)](#系统架构)
@@ -50,27 +50,27 @@
 <table>
 <tr>
 <td width="50%" align="center">
-  <a href="https://github.com/ryw-railway/Diff-WorldFly/releases/download/v0.1.1-demo.20260818/landmark-new-york-wtc-g-waypoint-01-20260818.mp4"><img src="docs/assets/demo/poster-landmark-new-york-wtc-g-waypoint-01-20260818.jpg" width="100%" alt="纽约世界贸易中心 固定航点导航 1"></a><br>
+  <a href="https://github.com/DifferentialRobotics/Diff-WorldFly/releases/download/v0.1.1-demo.20260818/landmark-new-york-wtc-g-waypoint-01-20260818.mp4"><img src="docs/assets/demo/poster-landmark-new-york-wtc-g-waypoint-01-20260818.jpg" width="100%" alt="纽约世界贸易中心 固定航点导航 1"></a><br>
   <b>纽约 · 世界贸易中心 I</b><br><sub>固定航点导航</sub>
 </td>
 <td width="50%" align="center">
-  <a href="https://github.com/ryw-railway/Diff-WorldFly/releases/download/v0.1.1-demo.20260818/landmark-new-york-wtc-g-waypoint-02-20260818.mp4"><img src="docs/assets/demo/poster-landmark-new-york-wtc-g-waypoint-02-20260818.jpg" width="100%" alt="纽约世界贸易中心 固定航点导航 2"></a><br>
+  <a href="https://github.com/DifferentialRobotics/Diff-WorldFly/releases/download/v0.1.1-demo.20260818/landmark-new-york-wtc-g-waypoint-02-20260818.mp4"><img src="docs/assets/demo/poster-landmark-new-york-wtc-g-waypoint-02-20260818.jpg" width="100%" alt="纽约世界贸易中心 固定航点导航 2"></a><br>
   <b>纽约 · 世界贸易中心 II</b><br><sub>固定航点导航</sub>
 </td>
 </tr>
 <tr>
 <td width="50%" align="center">
-  <a href="https://github.com/ryw-railway/Diff-WorldFly/releases/download/v0.1.1-demo.20260818/landmark-new-york-wtc-t8l-rolling-waypoint-20260818.mp4"><img src="docs/assets/demo/poster-landmark-new-york-wtc-t8l-rolling-waypoint-20260818.jpg" width="100%" alt="纽约世界贸易中心 遥控器滚动航点导航"></a><br>
+  <a href="https://github.com/DifferentialRobotics/Diff-WorldFly/releases/download/v0.1.1-demo.20260818/landmark-new-york-wtc-t8l-rolling-waypoint-20260818.mp4"><img src="docs/assets/demo/poster-landmark-new-york-wtc-t8l-rolling-waypoint-20260818.jpg" width="100%" alt="纽约世界贸易中心 遥控器滚动航点导航"></a><br>
   <b>纽约 · 世界贸易中心 III</b><br><sub>遥控器滚动航点导航</sub>
 </td>
 <td width="50%" align="center">
-  <a href="https://github.com/ryw-railway/Diff-WorldFly/releases/download/v0.1.1-demo.20260818/landmark-paris-eiffel-tower-g-waypoint-01-20260818.mp4"><img src="docs/assets/demo/poster-landmark-paris-eiffel-tower-g-waypoint-01-20260818.jpg" width="100%" alt="巴黎埃菲尔铁塔 固定航点导航 1"></a><br>
+  <a href="https://github.com/DifferentialRobotics/Diff-WorldFly/releases/download/v0.1.1-demo.20260818/landmark-paris-eiffel-tower-g-waypoint-01-20260818.mp4"><img src="docs/assets/demo/poster-landmark-paris-eiffel-tower-g-waypoint-01-20260818.jpg" width="100%" alt="巴黎埃菲尔铁塔 固定航点导航 1"></a><br>
   <b>巴黎 · 埃菲尔铁塔 I</b><br><sub>固定航点导航</sub>
 </td>
 </tr>
 <tr>
 <td colspan="2" align="center">
-  <a href="https://github.com/ryw-railway/Diff-WorldFly/releases/download/v0.1.1-demo.20260818/landmark-paris-eiffel-tower-g-waypoint-02-20260818.mp4"><img src="docs/assets/demo/poster-landmark-paris-eiffel-tower-g-waypoint-02-20260818.jpg" width="49%" alt="巴黎埃菲尔铁塔 固定航点导航 2"></a><br>
+  <a href="https://github.com/DifferentialRobotics/Diff-WorldFly/releases/download/v0.1.1-demo.20260818/landmark-paris-eiffel-tower-g-waypoint-02-20260818.mp4"><img src="docs/assets/demo/poster-landmark-paris-eiffel-tower-g-waypoint-02-20260818.jpg" width="49%" alt="巴黎埃菲尔铁塔 固定航点导航 2"></a><br>
   <b>巴黎 · 埃菲尔铁塔 II</b><br><sub>固定航点导航</sub>
 </td>
 </tr>
@@ -81,21 +81,21 @@
 <table>
 <tr>
 <td width="50%" align="center">
-  <a href="https://github.com/ryw-railway/Diff-WorldFly/releases/download/v0.1.0-demo.20260814/demo-fpv-20260814.mp4"><img src="docs/assets/demo/poster-fpv.jpg" width="100%" alt="FPV 手动飞行"></a><br>
+  <a href="https://github.com/DifferentialRobotics/Diff-WorldFly/releases/download/v0.1.0-demo.20260814/demo-fpv-20260814.mp4"><img src="docs/assets/demo/poster-fpv.jpg" width="100%" alt="FPV 手动飞行"></a><br>
   <b>FPV</b><br><sub>手动控制姿态与油门</sub>
 </td>
 <td width="50%" align="center">
-  <a href="https://github.com/ryw-railway/Diff-WorldFly/releases/download/v0.1.0-demo.20260814/demo-easy-mode-20260814.mp4"><img src="docs/assets/demo/poster-easy.jpg" width="100%" alt="Drone (Easy) 增稳飞行"></a><br>
+  <a href="https://github.com/DifferentialRobotics/Diff-WorldFly/releases/download/v0.1.0-demo.20260814/demo-easy-mode-20260814.mp4"><img src="docs/assets/demo/poster-easy.jpg" width="100%" alt="Drone (Easy) 增稳飞行"></a><br>
   <b>Drone (Easy)</b><br><sub>增稳平移飞行</sub>
 </td>
 </tr>
 <tr>
 <td width="50%" align="center">
-  <a href="https://github.com/ryw-railway/Diff-WorldFly/releases/download/v0.1.0-demo.20260814/demo-t8l-rolling-waypoint-20260814.mp4"><img src="docs/assets/demo/poster-t8l.jpg" width="100%" alt="T8L 滚动航点"></a><br>
+  <a href="https://github.com/DifferentialRobotics/Diff-WorldFly/releases/download/v0.1.0-demo.20260814/demo-t8l-rolling-waypoint-20260814.mp4"><img src="docs/assets/demo/poster-t8l.jpg" width="100%" alt="T8L 滚动航点"></a><br>
   <b>T8L 滚动航点</b><br><sub>遥控器引导前方 50 m 航点，自主避障</sub>
 </td>
 <td width="50%" align="center">
-  <a href="https://github.com/ryw-railway/Diff-WorldFly/releases/download/v0.1.0-demo.20260814/demo-g-fixed-waypoint-20260814.mp4"><img src="docs/assets/demo/poster-g-goal.jpg" width="100%" alt="G 固定航点"></a><br>
+  <a href="https://github.com/DifferentialRobotics/Diff-WorldFly/releases/download/v0.1.0-demo.20260814/demo-g-fixed-waypoint-20260814.mp4"><img src="docs/assets/demo/poster-g-goal.jpg" width="100%" alt="G 固定航点"></a><br>
   <b>G 固定航点</b><br><sub>点击场景或小地图设定目标，自主飞抵</sub>
 </td>
 </tr>
@@ -133,7 +133,7 @@
 **1. 获取代码**
 
 ```bash
-git clone https://github.com/ryw-railway/Diff-WorldFly.git
+git clone https://github.com/DifferentialRobotics/Diff-WorldFly.git
 cd Diff-WorldFly
 ```
 
@@ -145,7 +145,7 @@ cd Diff-WorldFly
 python3 scripts/serve.py 8080
 ```
 
-完整闭环仿真（需先按[部署指南](docs/SETUP.zh-CN.md)准备环境并下载 [YOPO-360 权重 (`epoch30.pth`)](https://github.com/ryw-railway/Diff-WorldFly/releases/download/v1.0.0/epoch30.pth) 与上游 [DA360 预训练权重 (`hljiang/DA360`)](https://huggingface.co/hljiang/DA360)）：
+完整闭环仿真（需先按[部署指南](docs/SETUP.zh-CN.md)准备环境并下载 [YOPO-360 权重 (`epoch30.pth`)](https://github.com/DifferentialRobotics/Diff-WorldFly/releases/download/v1.0.0/epoch30.pth) 与上游 [DA360 预训练权重 (`hljiang/DA360`)](https://huggingface.co/hljiang/DA360)）：
 
 ```bash
 ./start-local.sh

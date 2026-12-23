@@ -35,7 +35,7 @@ curl -fL https://cdn.jsdelivr.net/npm/playcanvas@2.17.2/build/playcanvas.min.js 
 | 文件 | 默认位置 | 来源 |
 | --- | --- | --- |
 | DA360 Large | `models/da360/DA360_large.pth` | [DA360 官方 Hugging Face (`hljiang/DA360`)](https://huggingface.co/hljiang/DA360)（上游代码见 [DA360](https://github.com/Insta360-Research-Team/DA360)，遵循上游许可协议，不随本仓库二次分发） |
-| YOPO360 d70_h30_epoch30 | `models/yopo360/d70_h30_epoch30/epoch30.pth` | [GitHub Release v1.0.0 公开下载 (`epoch30.pth`)](https://github.com/ryw-railway/Diff-WorldFly/releases/download/v1.0.0/epoch30.pth) |
+| YOPO360 d70_h30_epoch30 | `models/yopo360/d70_h30_epoch30/epoch30.pth` | [GitHub Release v1.0.0 公开下载 (`epoch30.pth`)](https://github.com/DifferentialRobotics/Diff-WorldFly/releases/download/v1.0.0/epoch30.pth) |
 | 仿真深度标定 | `config/calibration/da360-v1/depth_calibration.json` | 项目仿真标定参数（已内置） |
 
 默认使用 `models/yopo360/`。若对应文件不存在，启动器会尝试旧目录 `models/yopo/` 下的同名相对路径。显式指定的 `YOPO_MODEL_PATH_HOST` 优先，路径错误时直接报错。
