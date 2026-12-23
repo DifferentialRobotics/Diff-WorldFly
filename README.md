@@ -1,9 +1,11 @@
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="asset/display/diff-white.png">
-  <img src="asset/display/diff-color.png" width="220" alt="微分智飞 Differential Robotics">
-</picture>
+<a href="https://github.com/DifferentialRobotics">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="asset/display/diff-white.png">
+    <img src="asset/display/diff-color.png" width="220" alt="微分智飞 Differential Robotics">
+  </picture>
+</a>
 
 # Diff-WorldFly
 
@@ -235,7 +237,7 @@ WORLDFLY_YOPO_STRATEGY=baseline ./scripts/start-all.sh
 
 ## 致谢
 
-此项目是在微分智飞（Differential Robotics）实习时的工作，感谢 [戴子彭（Zipeng Dai）](https://scholar.google.com/citations?user=e2c7Kt0AAAAJ) 的悉心指导。项目基于 [superboySB](https://github.com/superboySB) 的 [MindCloud_World_Fly](https://github.com/superboySB/MindCloud_World_Fly) 开发，全景规划与遥控器航点模块基于 [zwhhhhh9](https://github.com/zwhhhhh9) 的 [YOPO_360](https://github.com/zwhhhhh9/YOPO_360) 改进。感谢 [CesiumJS](https://github.com/CesiumGS/cesium)、[DA360](https://github.com/Insta360-Research-Team/DA360) 与 [YOPO](https://github.com/TJU-Aerial-Robotics/YOPO) 的开源贡献。
+此项目是在 [微分智飞（Differential Robotics）](https://github.com/DifferentialRobotics) 实习时的工作，感谢 [戴子彭（Zipeng Dai）](https://scholar.google.com/citations?user=e2c7Kt0AAAAJ) 的悉心指导。项目基于 [superboySB](https://github.com/superboySB) 的 [MindCloud_World_Fly](https://github.com/superboySB/MindCloud_World_Fly) 开发，全景规划与遥控器航点模块基于 [zwhhhhh9](https://github.com/zwhhhhh9) 的 [YOPO_360](https://github.com/zwhhhhh9/YOPO_360) 改进。感谢 [CesiumJS](https://github.com/CesiumGS/cesium)、[DA360](https://github.com/Insta360-Research-Team/DA360) 与 [YOPO](https://github.com/TJU-Aerial-Robotics/YOPO) 的开源贡献。
 
 ## 许可证
 

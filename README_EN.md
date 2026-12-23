@@ -1,9 +1,11 @@
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="asset/display/diff-white.png">
-  <img src="asset/display/diff-color.png" width="220" alt="Differential Robotics">
-</picture>
+<a href="https://github.com/DifferentialRobotics">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="asset/display/diff-white.png">
+    <img src="asset/display/diff-color.png" width="220" alt="Differential Robotics">
+  </picture>
+</a>
 
 # Diff-WorldFly
 
@@ -228,7 +230,7 @@ Questions and bug reports are welcome via Issues. See [Contributing](.github/CON
 
 ## Acknowledgements
 
-This work was conducted during an internship at Differential Robotics. We are especially grateful to [Zipeng Dai](https://scholar.google.com/citations?user=e2c7Kt0AAAAJ) for his mentorship. The project builds upon [MindCloud_World_Fly](https://github.com/superboySB/MindCloud_World_Fly) by [superboySB](https://github.com/superboySB), and the panoramic planning and remote-controller waypoint modules are adapted from [YOPO_360](https://github.com/zwhhhhh9/YOPO_360) by [zwhhhhh9](https://github.com/zwhhhhh9). We also thank the developers of [CesiumJS](https://github.com/CesiumGS/cesium), [DA360](https://github.com/Insta360-Research-Team/DA360), and [YOPO](https://github.com/TJU-Aerial-Robotics/YOPO).
+This work was conducted during an internship at [Differential Robotics](https://github.com/DifferentialRobotics). We are especially grateful to [Zipeng Dai](https://scholar.google.com/citations?user=e2c7Kt0AAAAJ) for his mentorship. The project builds upon [MindCloud_World_Fly](https://github.com/superboySB/MindCloud_World_Fly) by [superboySB](https://github.com/superboySB), and the panoramic planning and remote-controller waypoint modules are adapted from [YOPO_360](https://github.com/zwhhhhh9/YOPO_360) by [zwhhhhh9](https://github.com/zwhhhhh9). We also thank the developers of [CesiumJS](https://github.com/CesiumGS/cesium), [DA360](https://github.com/Insta360-Research-Team/DA360), and [YOPO](https://github.com/TJU-Aerial-Robotics/YOPO).
 
 ## License
 
