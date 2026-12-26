@@ -232,7 +232,7 @@ assert.doesNotMatch(radarHandler, /_goalGdown|placementKeysDown\.has\('KeyG'\)/,
 console.log('goal placement tests passed');
 
 // Error messages must switch languages without storing a translated string.
-const { waypointWarning } = await import('../src/ui-language.js');
+const { waypointWarning, t } = await import('../src/ui-language.js');
 globalThis.document = {documentElement: {lang:'zh-CN'}};
 for (const reason of ['invalid-position', 'surface-unresolved', 'goal-inside-surface',
     'clearance-query-failed', 'goal-clearance-obstructed', 'no-surface',
@@ -245,3 +245,6 @@ for (const reason of ['invalid-position', 'surface-unresolved', 'goal-inside-sur
     document.documentElement.lang = 'zh-CN';
     assert.equal(waypointWarning(reason), chinese);
 }
+assert.equal(t('RGB loading · Tiles ready 36'), '全景加载中 · 36 块瓦片就绪');
+document.documentElement.lang = 'en';
+assert.equal(t('RGB loading · Tiles ready 36'), 'RGB loading · Tiles ready 36');

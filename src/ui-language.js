@@ -120,6 +120,7 @@ export function t(text) {
         .replace(/^HID Connected: /, 'HID 已连接：')
         .replace(/^Gamepad: /, '手柄：').replace(/^Btn (\d+)$/, '按钮 $1')
         .replace(/^Axis (\d+)$/, '轴 $1').replace(/^lon (.+) \| lat (.+) \| alt (.+)$/, '经度 $1 | 纬度 $2 | 高度 $3')
+        .replace(/^RGB loading · Tiles ready (\d+)$/, '全景加载中 · $1 块瓦片就绪')
         .replace(/^RGB (READY|REFINING|CAPTURING|LOADING) /, (_, state) =>
             'RGB ' + ({ READY: '就绪', REFINING: '瓦片加载中', CAPTURING: '采集中', LOADING: '加载中' })[state] + ' ')
         .replace(/^(Pos|Vel|Alt) K/, (_, key) => ({ Pos: '位置', Vel: '速度', Alt: '高度' })[key] + ' K')

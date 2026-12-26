@@ -862,6 +862,11 @@ export class CesiumWorld {
         this.viewer?.scene?.requestRender();
     }
 
+    getPanoramaReadyTileCount() {
+        // Resident tiles can be evicted. This is a count, not a completion percentage.
+        return this._panoramaTileset?.statistics?.numberOfTilesWithContentReady;
+    }
+
     getTileLoadStatus() {
         return {
             pending: this._tileLoadPending,

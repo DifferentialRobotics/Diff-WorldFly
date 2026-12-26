@@ -317,7 +317,8 @@ function updatePanoramaReadinessIndicator() {
     let title;
     if (panoramaSensor?.inputIssue === 'panorama-loading') {
         displayState = 'partial';
-        label = t('RGB loading');
+        const tiles = world?.getPanoramaReadyTileCount?.();
+        label = Number.isFinite(tiles) ? `RGB loading · Tiles ready ${tiles}` : t('RGB loading');
         title = waypointWarning('panorama-loading');
     } else if (panoramaSensor?.darkPanorama) {
         displayState = 'partial';
@@ -355,12 +356,12 @@ function updateViewChoiceHint() {
     const warnings = new Set(flightStartWarnings.map(message => message.startsWith('panorama')
         ? 'Panorama capture incomplete.'
         : 'Some map tiles are still loading. Wait for nearby buildings to appear before flying.'));
-    el.title = flightStartWarnings.join('\n');
+    el.title = Array.from(warnings, t).join('\n');
     el.innerHTML = VIEW_CHOICE_HINT_HTML;
     for (const message of warnings) {
         const note = document.createElement('div');
         note.style.color = '#fcd57c';
-        note.textContent = message;
+        note.textContent = t(message);
         el.appendChild(note);
     }
 }
