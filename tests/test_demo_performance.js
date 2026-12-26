@@ -69,3 +69,12 @@ assert.equal(baselineController.captureIntervalMs('planning', null, 20), 20);
 assert.equal(baselineController.facesPerSlice(false, 6), 6);
 
 console.log('Demo performance controller: all tests passed');
+
+const budget = new DemoPerformanceController(demo);
+assert.equal(budget.canFitPlanningCapture(12, 100), false);
+budget.recordFrame(100);
+assert.equal(budget.canFitPlanningCapture(12, 120), true);
+assert.equal(budget.canFitPlanningCapture(14, 120), false);
+assert.equal(budget.canFitPlanningCapture(undefined, 110), false);
+assert.equal(budget.canFitPlanningCapture(10, 99), false);
+assert.equal(budget.canFitPlanningCapture(10, 200), false);

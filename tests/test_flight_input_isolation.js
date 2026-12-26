@@ -109,6 +109,7 @@ sensor.update({}, {}, 11200);
 assert.equal(captures, 5, 'adaptive overlap must not queue a second frame');
 
 sensor._planningOverlap = 3;
+sensor._yopoGeneration = 1;
 sensor._depthGate = false;
 sensor._activeDepthRequest = null;
 const released = {
@@ -127,3 +128,18 @@ sensor._requestNextCapture(released, 3);
 sensor._yopoGeneration++;
 await Promise.resolve();
 assert.deepEqual(slots, [1]);
+
+const { demoPerformance } = await import('../src/demo-performance.js?v=20260814-adaptive-a1');
+sensor._planningOverlap = 4;
+const current = { ...released, generation: sensor._yopoGeneration,
+    frameContext: { captureTimings: { total: 50 } } };
+demoPerformance.recordFrame(100);
+const fits = demoPerformance.canFitPlanningCapture.bind(demoPerformance);
+demoPerformance.canFitPlanningCapture = ms => fits(ms, 110);
+sensor._requestNextCapture(current, 4);
+await Promise.resolve();
+assert.deepEqual(slots, [1], 'a costly capture must wait for a normal update');
+current.frameContext.captureTimings.total = 8;
+sensor._requestNextCapture(current, 5);
+await Promise.resolve();
+assert.deepEqual(slots, [1, 5], 'use a free slot when the display budget permits');

@@ -218,11 +218,22 @@ export class DemoPerformanceController {
         return true;
     }
 
+    canFitPlanningCapture(captureMs, now = performance.now()) {
+        if (!Number.isFinite(this._lastFrameAt) || !(captureMs > 0)) return false;
+        const elapsed = now - this._lastFrameAt;
+        return elapsed >= 0 && elapsed + captureMs < 1000 / this.config.targetFps;
+    }
+
     _adjust(now) {
         if (this.config.profile !== 'demo30') return;
-        const recent = this._frames
-            .filter(frame => frame.recordedAtMs >= now - 2000)
-            .map(frame => frame.intervalMs);
+        // postRender timestamps are monotonic. Only scan the last two
+        // seconds, even when the diagnostic history has reached ten minutes.
+        const recent = [];
+        for (let i = this._frames.length - 1; i >= 0; --i) {
+            const frame = this._frames[i];
+            if (frame.recordedAtMs < now - 2000) break;
+            recent.push(frame.intervalMs);
+        }
         if (recent.length < 20) return;
         const p95 = percentile(recent, 0.95);
 

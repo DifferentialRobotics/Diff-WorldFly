@@ -645,7 +645,7 @@ export class PanoramaSensor {
         this.active = false;
         this.capturing = false;
         this._captureProfile = initialCaptureProfile();
-        this._planningOverlap = urlNumber('planningOverlap', 0, 0, 3);
+        this._planningOverlap = urlNumber('planningOverlap', 0, 0, 4);
         this._overlapDelayMs = 100;
         this._captureAbortController = null;
         this._captureIdlePromise = null;
@@ -1167,7 +1167,7 @@ export class PanoramaSensor {
         // flight and at most one unsent RGB, including during a slow reply.
         if (this._compactPlanningCapture() && (this._depthGate || this.depthPending)) {
             const req = this._activeDepthRequest;
-            if (!this._planningOverlap || this._planningOverlap === 3 || !req?.fetchStarted || req.mode !== 'planning' || !this._isRequestNavigationCurrent(req)
+            if (!this._planningOverlap || this._captureOnReply() || !req?.fetchStarted || req.mode !== 'planning' || !this._isRequestNavigationCurrent(req)
                 || this._rgbFrameId !== req.frameId || now - req.fetchStartedAtMs < (this._planningOverlap === 2 ? this._overlapDelayMs : 55)) return;
         }
         const captureIntervalMs = this._planningPaused ? 100 : demoPerformance.captureIntervalMs(
@@ -1597,15 +1597,23 @@ export class PanoramaSensor {
         }, Math.max(0, deadlineAt - now));
     }
 
+    _captureOnReply() {
+        return this._planningOverlap === 3 || this._planningOverlap === 4;
+    }
+
     _requestNextCapture(request, simTime) {
         // Dispatch only after committing the reply, so the next pose can use
         // the newly installed trajectory. Never run physics from this callback.
-        if (this._planningOverlap !== 3 || !Number.isFinite(simTime)) return;
+        if (!this._captureOnReply() || !Number.isFinite(simTime)) return;
         queueMicrotask(() => {
-            if (this._planningOverlap !== 3 || !this._compactPlanningCapture()
+            if (!this._captureOnReply() || !this._compactPlanningCapture()
                 || !this._matchesNavigation(request) || this._planningPaused
                 || this._depthGate || this.depthPending || this.capturing
                 || this._rgbFrameId !== request.frameId || !this._shouldRun()) return;
+            // When the next display frame is due, leave capture to the
+            // regular update. Never queue a timer holding an outdated pose.
+            if (this._planningOverlap === 4
+                && !demoPerformance.canFitPlanningCapture(request.frameContext?.captureTimings?.total)) return;
             this.onPlanningSlot?.(simTime);
         });
     }
