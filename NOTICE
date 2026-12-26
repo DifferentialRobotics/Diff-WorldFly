@@ -1,4 +1,7 @@
 Diff-WorldFly
+Copyright 2026 Differential Robotics and Diff-WorldFly Contributors (modifications and additions).
+
+Original work (MindCloud_World_Fly):
 Copyright 2026 Manifold Tech Ltd.
 Author: MENG Guotao <mengguotao@manifoldtech.cn>
 
@@ -8,10 +11,11 @@ The Differential Robotics logos are sourced from https://www.diffrobot.com/ .
 The Apache License does not grant rights to use company trademarks.
 Historical demonstrations may include the ZJU FAST Lab mark.
 
-Early project code originated from:
-  https://github.com/superboySB/MindCloud_World_Fly
-The current project is maintained independently while retaining the original
-copyright notice, author attribution, Git history, and baseline tag.
+Upstream provenance:
+  Original upstream: https://github.com/ManifoldTechLtd/MindCloud_World_Fly
+  Intermediate fork: https://github.com/superboySB/MindCloud_World_Fly
+The current project is maintained independently under Apache-2.0 while retaining
+the original copyright notice, author attribution, Git history, and baseline tag.
 
 =========================================================================
 

@@ -237,7 +237,7 @@ WORLDFLY_YOPO_STRATEGY=baseline ./scripts/start-all.sh
 
 ## 致谢
 
-此项目是在 [微分智飞（Differential Robotics）](https://github.com/DifferentialRobotics) 实习时的工作，感谢 [戴子彭（Zipeng Dai）](https://scholar.google.com/citations?user=e2c7Kt0AAAAJ) 的悉心指导。项目基于 [superboySB](https://github.com/superboySB) 的 [MindCloud_World_Fly](https://github.com/superboySB/MindCloud_World_Fly) 开发，全景规划与遥控器航点模块基于 [zwhhhhh9](https://github.com/zwhhhhh9) 的 [YOPO_360](https://github.com/zwhhhhh9/YOPO_360) 改进。感谢 [CesiumJS](https://github.com/CesiumGS/cesium)、[DA360](https://github.com/Insta360-Research-Team/DA360) 与 [YOPO](https://github.com/TJU-Aerial-Robotics/YOPO) 的开源贡献。
+此项目是在 [微分智飞（Differential Robotics）](https://github.com/DifferentialRobotics) 实习时的工作，感谢 [戴子彭（Zipeng Dai）](https://scholar.google.com/citations?user=e2c7Kt0AAAAJ) 的悉心指导。项目基于留形科技（[Manifold Tech Ltd.](https://github.com/ManifoldTechLtd)）的 [MindCloud_World_Fly](https://github.com/ManifoldTechLtd/MindCloud_World_Fly) 及其派生版本（[superboySB/MindCloud_World_Fly](https://github.com/superboySB/MindCloud_World_Fly)）演进开发，全景规划与遥控器航点模块基于 [zwhhhhh9](https://github.com/zwhhhhh9) 的 [YOPO_360](https://github.com/zwhhhhh9/YOPO_360) 改进。感谢 [CesiumJS](https://github.com/CesiumGS/cesium)、[DA360](https://github.com/Insta360-Research-Team/DA360) 与 [YOPO](https://github.com/TJU-Aerial-Robotics/YOPO) 的开源贡献。
 
 ## 许可证
 
