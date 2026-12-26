@@ -12,12 +12,13 @@ def test_moving_start_uses_preflight_position(tmp_path):
     )))
     assert flight(path)['length'] == 114
     path.with_suffix('.meta').write_text(json.dumps(
-        dict(spawn=[0,20,0], initialSpeed=8, selected=dict(profile=dict(blocked=2,narrow=1)))
+        dict(spawn=[0,20,0], overlap=4, initialSpeed=8, selected=dict(profile=dict(blocked=2,narrow=1)))
     ))
     stats = flight(path)
     assert stats['length'] == 115
     assert stats['lateralMaxM'] == 0.1
     assert stats['initialSpeed'] == 8
+    assert stats['planningOverlap'] == 4
     assert stats['narrowSections'] == 1
     assert stats['blockedSections'] == 2
     assert stats['ownReferenceRmsM'] is None

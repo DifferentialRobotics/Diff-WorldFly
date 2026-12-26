@@ -52,6 +52,7 @@ def flight(path):
                  for impact in impacts[1:] if impact.get('position')) if first_position else None
     splices = {c['planningFrameId']: c.get('referenceSplice') for c in controls}
     return dict(mode=data['trackingMode'], length=round(length, 2), arrived=data['arrived'],
+                planningOverlap=scenario.get('overlap'),
                 ownReferenceRmsM=round(math.sqrt(mean(errors)), 3) if errors else None,
                 altitudeM=frames[0]['y'], initialSpeed=scenario.get('initialSpeed'),
                 peakHorizontalMps=round(max(math.hypot(f['vx'], f['vz']) for f in frames), 2),

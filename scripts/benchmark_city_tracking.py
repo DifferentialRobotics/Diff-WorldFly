@@ -4,6 +4,7 @@ import base64
 import json
 import math
 import time
+from collections import Counter
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -129,7 +130,7 @@ def observe(page, folder, seconds):
             index += 1
 
 
-def wait_for_panorama(page, output):
+def wait_for_panorama(page, output, timeout_s):
     # Sample in the page while waiting for a possibly brief all-ready frame.
     # Only store numerical diagnostics, never request URLs or browser state.
     page.evaluate("""() => {
@@ -139,7 +140,7 @@ def wait_for_panorama(page, output):
         window.panoramaTimer = setInterval(samplePanorama, 1000);
     }""")
     try:
-        page.wait_for_function("()=>testReady()", timeout=120000)
+        page.wait_for_function("()=>testReady()", timeout=timeout_s * 1000)
     finally:
         if not page.is_closed():
             samples = page.evaluate("""() => {
@@ -177,7 +178,12 @@ def run(page, args):
     page.keyboard.press("o")
     page.wait_for_selector("#view-choice-overlay", state="visible", timeout=600000)
     print("Starting third-person view", flush=True)
-    page.keyboard.press("2")
+    page.click('[data-view-choice="third"]')
+    page.wait_for_function("()=>testTiles().active || document.querySelector('#placement-overlay').classList.contains('visible')", timeout=15000)
+    if not page.evaluate("()=>testTiles().active"):
+        raise RuntimeError("Flight did not start. Check the final spawn altitude and clearance.")
+    if not page.is_checked("#panorama-toggle"):
+        raise RuntimeError("Enable Panorama preview before benchmarking.")
     page.wait_for_timeout(4000)
     original = page.input_value("#flight-mode-select")
     try:
@@ -190,7 +196,7 @@ def run(page, args):
         if args.observe:
             observe(page, args.output / 'observation', args.observe)
         print("Waiting for six ready faces and a non-dark panorama", flush=True)
-        wait_for_panorama(page, args.output)
+        wait_for_panorama(page, args.output, args.warmup_timeout)
         if args.audit_depth:
             audit_depth(page, args.output / "depth-audit.json")
             if args.audit_only:
@@ -266,10 +272,11 @@ if __name__ == "__main__":
     parser.add_argument("--goal", type=float, nargs=2, default=[-14.346, -205.758])
     parser.add_argument("--alternate", action="append", type=float, nargs=2, default=[])
     parser.add_argument("--order", default="ABCDE")
+    parser.add_argument("--warmup-timeout", type=int, default=120, help="Maximum seconds to wait for all six panorama faces")
     parser.add_argument("--profile", type=Path, default=Path(".chrome-mindcloud-flight"))
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--chrome", default="/usr/bin/google-chrome")
-    parser.add_argument("--overlap", help="One 0 (serial), 1 (fixed overlap) 2 (adaptive overlap) or 3 (on reply) per flight in --order")
+    parser.add_argument("--overlap", help="One 0 (serial), 1 (fixed overlap) 2 (adaptive overlap) 3 (on reply) or 4 (frame budget) per flight in --order")
     parser.add_argument("--origin", type=float, nargs=2, metavar=("LON","LAT"), help="Fix the test origin instead of picking the screen center")
     parser.add_argument("--initial-speed", type=float, default=0, help="Simulated initial velocity toward goal (m/s)")
     parser.add_argument("--stress", action="store_true", help="Prefer flanked or obstructed routes among valid goals")
@@ -297,6 +304,8 @@ if __name__ == "__main__":
     options.audit_depth |= options.audit_only
     if options.origin and not (-180 <= options.origin[0] <= 180 and -90 <= options.origin[1] <= 90):
         parser.error("Invalid longitude or latitude")
+    if options.warmup_timeout <= 0:
+        parser.error("Warm-up timeout must be positive")
     if not 0 <= options.initial_speed <= 15 or not math.isfinite(options.height):
         parser.error("Use a finite height and an initial speed in [0,15]")
     if any(not math.isfinite(math.hypot(*g)) or math.hypot(*g) < 1 for g in [options.goal,*options.alternate]):
@@ -306,8 +315,8 @@ if __name__ == "__main__":
     if options.schedule is not None and (len(options.schedule) != len(options.order) or set(options.schedule) - set("0123")):
         parser.error("Specify one scheduling digit per flight")
     if options.overlap is not None and (len(options.overlap) != len(options.order)
-                                        or set(options.overlap) - set("0123")):
-        parser.error("Specify one overlap digit (0, 1, 2 or 3) per flight")
+                                        or set(options.overlap) - set("01234")):
+        parser.error("Specify one overlap digit (0, 1, 2, 3 or 4) per flight")
     if not options.order or set(options.order) - set("ABCDE"):
         parser.error("Use A through E")
     options.output.mkdir(parents=True, exist_ok=True)
@@ -318,7 +327,22 @@ if __name__ == "__main__":
             args=["--disable-dev-shm-usage", "--use-gl=angle", "--use-angle=gl"] if options.visible else
                  ["--disable-dev-shm-usage", "--enable-features=Vulkan", "--use-angle=vulkan",
                   "--enable-unsafe-swiftshader"])
+        page = browser.pages[0]
+        failures = Counter()
+
+        def record_failure(request):
+            # Never record URLs, headers or response bodies containing credentials.
+            code = (request.failure or "").split(" ", 1)[0]
+            failures[code if code.startswith("net::ERR_") and code[9:].replace("_", "").isalnum() else "unknown"] += 1
+
+        def record_response(response):
+            if response.status >= 400:
+                failures[f"HTTP {response.status}"] += 1
+
+        page.on("requestfailed", record_failure)
+        page.on("response", record_response)
         try:
-            run(browser.pages[0], options)
+            run(page, options)
         finally:
+            (options.output / "network-errors.json").write_text(json.dumps(failures, indent=2))
             browser.close()

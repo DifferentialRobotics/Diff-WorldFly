@@ -81,12 +81,32 @@ D 的加加速度均方根最低，适合优先考虑平顺性的巡航。E 的�
 
 ## 采集时序对照
 
-默认等待当前推理结束再采集。实验参数 `planningOverlap=1` 仅适用于 `demo30` 的飞行规划。请求发出至少 55 ms 后可提前采集一份 RGB，同一时刻最多保留一个在途请求和一份待发送图像。55 ms 是本机测试值，未针对其他设备调优。`planningOverlap=2` 按最近的往返耗时和采集时间估算下一次提前采集的时机，初值 100 ms，范围 55 至 200 ms。`planningOverlap=3` 在轨迹安装后检查仿真时间是否已推进，若已推进则使用当前位姿和新参考状态采集，不等待下一次主画面刷新。请求仍为串行。用 `--order DDDD --overlap 0220` 或 `--order DDDD --overlap 0330` 在同一窗口对照。检查规划频率、帧龄和渲染耗时后再判断是否值得开启。250 ms 的规划帧龄上限保持不变。
+默认等待当前推理结束再采集。实验参数 `planningOverlap=1` 仅适用于 `demo30` 的飞行规划。请求发出至少 55 ms 后可提前采集一份 RGB，同一时刻最多保留一个在途请求和一份待发送图像。55 ms 是本机测试值，未针对其他设备调优。`planningOverlap=2` 按最近的往返耗时和采集时间估算下一次提前采集的时机，初值 100 ms，范围 55 至 200 ms。`planningOverlap=3` 在轨迹安装后检查仿真时间是否已推进，若已推进则使用当前位姿和新参考状态采集，不等待下一次主画面刷新。请求仍为串行。
+
+实验参数 `planningOverlap=4` 在模式 3 的基础上，使用上一次全景采集耗时估计下一次成本。如果距离上次主画面渲染的时间加上该成本达到 30 FPS 的单帧预算（33.3 ms），则交给常规更新循环采集。缺少耗时数据时也走常规更新。
+
+测试前开启全景预览。脚本检查飞行状态并等待六面瓦片全部就绪，默认等待上限 120 秒。可用 `--warmup-timeout` 单独调整预热等待秒数。检查规划频率、帧龄和渲染耗时后再判断是否值得开启。250 ms 的规划帧龄上限保持不变。
 
 ```bash
-.venv/bin/python scripts/benchmark_city_tracking.py --output "$out" --order AAAA --overlap 0110 --goal 55 -120
-python3 scripts/summarize_tracking.py "$out/tracking.json" "$out"/*overlap*flight-log*.json
+for order in 034430 403304; do
+    .venv/bin/python scripts/benchmark_city_tracking.py --output "$out/$order" \
+        --order DDDDDD --overlap "$order" --goal 55 -120 \
+        --origin 114.16932 22.31832 --absolute --height 101 --warmup-timeout 360
+done
+python3 scripts/summarize_tracking.py "$out/tracking.json" "$out"/*/*overlap*flight-log*.json
 ```
+
+在 RTX 4060 Laptop GPU 上使用无头 Chrome、第三人称视角和跟踪器 D，按上述顺序完成两轮约 132 米的同航线测试。每组四次均到达目标，未记录碰撞。下表分别对每次飞行的规划频率、画面帧率中位数和帧龄 P95 求算术平均，最后一列为四次合计。
+
+| 采集模式 | 规划频率（Hz） | 画面帧率（FPS） | 帧龄 P95（ms） | 超龄丢帧 |
+|---|---:|---:|---:|---:|
+| 0 串行 | 5.42 | 17.30 | 166.2 | 1 |
+| 3 响应后立即采集 | 6.87 | 14.40 | 180.2 | 0 |
+| 4 按画面剩余时间采集 | 5.50 | 17.63 | 168.5 | 1 |
+
+模式 3 提高了更新频率，同时降低了主画面帧率。模式 4 与串行的差异较小。测试仅覆盖一条已完成预热的路线，无法推断其他城市、网络或设备上的表现。默认保留模式 0。
+
+`panorama-warmup.json` 记录起飞前的瓦片与采集状态。`network-errors.json` 汇总浏览器请求取消和错误状态，包含主动取消的请求，不能直接当作瓦片加载失败次数。
 
 `stale` 统计因帧龄超限而丢弃的规划帧。小地图依据实际绘制次数独立计入 `perf.radarDraws`。其中 `fresh` 表示当前可用，`fading` 表示旧深度淡出且禁止选点，`expired` 表示画面显示深度过期，`waiting` 表示尚无深度帧。隐藏小地图时不计数。旧日志缺少这组数据，汇总时留空。
 
